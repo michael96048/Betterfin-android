@@ -1,0 +1,1 @@
+Removed unused third-party icon attribution

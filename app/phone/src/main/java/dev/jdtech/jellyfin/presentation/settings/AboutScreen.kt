@@ -2,7 +2,6 @@ package dev.jdtech.jellyfin.presentation.settings
 
 import android.widget.Toast
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -124,29 +123,6 @@ fun AboutScreen(navigateBack: () -> Unit) {
                             Text(
                                 text = stringResource(CoreR.string.betterfin_credits),
                                 style = MaterialTheme.typography.bodySmall,
-                            )
-                            Spacer(Modifier.height(MaterialTheme.spacings.small))
-                            Text(
-                                text = stringResource(CoreR.string.audio_icon_attribution),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier =
-                                    Modifier.clickable {
-                                        try {
-                                            uriHandler.openUri(
-                                                context.getString(
-                                                    CoreR.string.audio_icon_attribution_url,
-                                                ),
-                                            )
-                                        } catch (e: IllegalArgumentException) {
-                                            Toast.makeText(
-                                                    context,
-                                                    e.localizedMessage,
-                                                    Toast.LENGTH_SHORT,
-                                                )
-                                                .show()
-                                        }
-                                    },
                             )
                             Spacer(Modifier.height(MaterialTheme.spacings.small))
                             Text(
