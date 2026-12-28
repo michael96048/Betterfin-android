@@ -208,6 +208,14 @@ class JellyfinRepositoryOfflineImpl(
         TODO("Not yet implemented")
     }
 
+    override suspend fun getDownloadUrl(
+        itemId: UUID,
+        mediaSourceId: String,
+        quality: dev.jdtech.jellyfin.betterfin.download.DownloadQuality,
+    ): String {
+        TODO("Not yet implemented")
+    }
+
     override suspend fun getSegments(itemId: UUID): List<FindroidSegment> =
         withContext(Dispatchers.IO) { database.getSegments(itemId).map { it.toFindroidSegment() } }
 

@@ -318,6 +318,23 @@ constructor(
     suspend fun buildPlaylistShuffleQueue(playlistId: UUID): List<FindroidEpisode> =
         buildShuffleQueue(getSeriesIds(playlistId))
 
+    suspend fun buildShowShuffleQueue(seriesId: UUID): List<FindroidEpisode> =
+        buildShuffleQueue(listOf(seriesId.toString()))
+
+    suspend fun buildSeasonShuffleQueue(seriesId: UUID, seasonId: UUID): List<FindroidEpisode> {
+        val episodes =
+            loadSeriesEpisodes(seriesId).filter {
+                it.seasonId == seasonId && it.canPlay && !it.missing && it.parentIndexNumber > 0
+            }
+        return episodes.shuffled()
+    }
+
+    suspend fun buildShowRandomQueue(seriesId: UUID): List<FindroidEpisode> {
+        return loadSeriesEpisodes(seriesId)
+            .filter { it.canPlay && !it.missing && it.parentIndexNumber > 0 }
+            .shuffled()
+    }
+
     suspend fun buildShuffleQueue(seriesIds: List<String>): List<FindroidEpisode> {
         val grouped = linkedMapOf<String, List<FindroidEpisode>>()
         val index = mutableMapOf<String, FindroidEpisode>()

@@ -26,5 +26,9 @@ sealed interface ShowAction {
 
     data object ResetForRewatch : ShowAction
 
+    data object Shuffle : ShowAction
+
+    data object ShuffleShows : ShowAction
+
     data object RemoveFromNextUp : ShowAction
 }

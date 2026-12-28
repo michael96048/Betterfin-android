@@ -1,8 +1,8 @@
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 
 object Versions {
-    const val APP_CODE = 10007
-    const val APP_NAME = "0.1.0-beta.7"
+    const val APP_CODE = 10008
+    const val APP_NAME = "0.1.0-beta.8"
 
     const val COMPILE_SDK = 37
     const val COMPILE_SDK_MINOR = 1

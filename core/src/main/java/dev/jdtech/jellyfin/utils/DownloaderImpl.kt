@@ -10,6 +10,7 @@ import androidx.core.net.toUri
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import dev.jdtech.jellyfin.betterfin.download.DownloadQuality
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.models.FindroidEpisode
@@ -55,10 +56,17 @@ class DownloaderImpl(
         item: FindroidItem,
         sourceId: String,
         storageIndex: Int,
+        quality: DownloadQuality,
     ): Pair<Long, UiText?> = coroutineScope {
         try {
             val source =
                 jellyfinRepository.getMediaSources(item.id, true).first { it.id == sourceId }
+            val downloadUrl =
+                jellyfinRepository.getDownloadUrl(item.id, source.id, quality).ifBlank {
+                    source.path
+                }
+            val estimatedSize =
+                quality.estimatedSizeBytes(item.runtimeTicks, source.size) ?: source.size
             val segments = jellyfinRepository.getSegments(item.id)
             val trickplayInfo =
                 if (item is FindroidSources) {
@@ -80,18 +88,18 @@ class DownloaderImpl(
             val path =
                 Uri.fromFile(File(storageLocation, "downloads/${item.id}.${source.id}.download"))
             val stats = StatFs(storageLocation.path)
-            if (stats.availableBytes < source.size) {
+            if (stats.availableBytes < estimatedSize) {
                 return@coroutineScope Pair(
                     -1,
                     UiText.StringResource(
                         CoreR.string.not_enough_storage,
-                        Formatter.formatFileSize(context, source.size),
+                        Formatter.formatFileSize(context, estimatedSize),
                         Formatter.formatFileSize(context, stats.availableBytes),
                     ),
                 )
             }
             val request =
-                DownloadManager.Request(source.path.toUri())
+                DownloadManager.Request(downloadUrl.toUri())
                     .setTitle(item.name)
                     .setAllowedOverMetered(
                         appPreferences.getValue(appPreferences.downloadOverMobileData),

@@ -161,14 +161,6 @@ private fun LibraryScreenLayout(
                     }
                 },
                 actions = {
-                    if (libraryType == CollectionType.TvShows) {
-                        IconButton(onClick = { onAction(LibraryAction.ShuffleShows) }) {
-                            Icon(
-                                painter = painterResource(CoreR.drawable.ic_play),
-                                contentDescription = null,
-                            )
-                        }
-                    }
                     IconButton(onClick = { showSortByDialog = true }) {
                         Icon(
                             painter = painterResource(CoreR.drawable.ic_arrow_down_up),

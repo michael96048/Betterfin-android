@@ -103,6 +103,7 @@ private fun HomeScreenLayout(state: HomeState, onAction: (HomeAction) -> Unit) {
                     section = section.homeSection,
                     itemsPadding = itemsPadding,
                     onAction = onAction,
+                    direction = dev.jdtech.jellyfin.ui.components.Direction.VERTICAL,
                     modifier = Modifier.animateItem(),
                 )
             }

@@ -14,15 +14,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -120,6 +125,7 @@ fun EpisodeScreen(
                 is EpisodeAction.OnHomeClick -> navigateHome()
                 is EpisodeAction.NavigateToPerson -> navigateToPerson(action.personId)
                 is EpisodeAction.NavigateToSeason -> navigateToSeason(action.seasonId)
+                is EpisodeAction.RemoveFromContinueWatching -> navigateHome()
                 else -> Unit
             }
             viewModel.onAction(action)
@@ -242,8 +248,10 @@ private fun EpisodeScreenLayout(
                             }
                         },
                         onTrailerClick = {},
-                        onDownloadClick = { storageIndex ->
-                            onDownloaderAction(DownloaderAction.Download(episode, storageIndex))
+                        onDownloadClick = { storageIndex, quality ->
+                            onDownloaderAction(
+                                DownloaderAction.Download(episode, storageIndex, quality),
+                            )
                         },
                         onDownloadCancelClick = {
                             onDownloaderAction(DownloaderAction.CancelDownload(episode))
@@ -260,10 +268,45 @@ private fun EpisodeScreenLayout(
                     }
                     OverviewText(text = episode.overview)
                     Spacer(Modifier.height(MaterialTheme.spacings.small))
+                    var confirmRemove by remember { mutableStateOf(false) }
                     androidx.compose.material3.OutlinedButton(
-                        onClick = { onAction(EpisodeAction.RemoveFromContinueWatching) },
+                        onClick = { confirmRemove = true },
                     ) {
                         Text(stringResource(CoreR.string.remove_from_continue_watching))
+                    }
+                    if (confirmRemove) {
+                        AlertDialog(
+                            onDismissRequest = { confirmRemove = false },
+                            title = {
+                                Text(
+                                    stringResource(
+                                        CoreR.string.remove_from_continue_watching_title,
+                                    ),
+                                )
+                            },
+                            text = {
+                                Text(
+                                    stringResource(
+                                        CoreR.string.remove_from_continue_watching_message,
+                                    ),
+                                )
+                            },
+                            confirmButton = {
+                                TextButton(
+                                    onClick = {
+                                        confirmRemove = false
+                                        onAction(EpisodeAction.RemoveFromContinueWatching)
+                                    },
+                                ) {
+                                    Text(stringResource(CoreR.string.remove_from_continue_watching))
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { confirmRemove = false }) {
+                                    Text(stringResource(CoreR.string.cancel))
+                                }
+                            },
+                        )
                     }
                     Spacer(Modifier.height(MaterialTheme.spacings.medium))
                 }

@@ -26,7 +26,7 @@ Who's watching profiles and optional 4-digit PINs are stored only on this device
 
 ## Optional feedback
 
-If you use **Report a Problem / Suggest a Feature**, Betterfin sends only the message you type or dictate, the report type, the platform name `android`, and the app version `0.1.0-beta.7`. You may opt in to attach safe non-personal diagnostics: OS version, device model, and an error code. No personal information, server details, or watch history will ever be transmitted.
+If you use **Report a Problem / Suggest a Feature**, Betterfin sends only the message you type or dictate, the report type, the platform name `android`, and the app version `0.1.0-beta.8`. You may opt in to attach safe non-personal diagnostics: OS version, device model, and an error code. No personal information, server details, or watch history will ever be transmitted.
 
 ## Trial and unlock codes
 

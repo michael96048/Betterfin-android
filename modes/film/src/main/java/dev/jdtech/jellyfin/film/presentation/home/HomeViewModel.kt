@@ -18,6 +18,9 @@ import dev.jdtech.jellyfin.utils.toView
 import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -59,24 +62,75 @@ constructor(
                 _state.update {
                     it.copy(rowOrder = rows.filter { row -> row.visible }.map { row -> row.id })
                 }
-                loadSection { loadSuggestions() }
-                loadSection { loadRecommended() }
-                loadSection { loadResumeItems() }
-                loadSection { loadNextUpItems() }
-                loadSection { loadPinnedPlaylists() }
-                loadSection { loadViews() }
+
+                val results = coroutineScope {
+                    listOf(
+                            async { loadSection("suggestions", core = true) { loadSuggestions() } },
+                            async {
+                                loadSection("recommended", core = false) { loadRecommended() }
+                            },
+                            async { loadSection("resume", core = true) { loadResumeItems() } },
+                            async { loadSection("nextUp", core = true) { loadNextUpItems() } },
+                            async {
+                                loadSection("pinned", core = false) { loadPinnedPlaylists() }
+                            },
+                            async { loadSection("views", core = true) { loadViews() } },
+                        )
+                        .awaitAll()
+                }
+
+                val coreResults = results.filter { it.core }
+                val allCoreFailed = coreResults.isNotEmpty() && coreResults.all { !it.ok }
+                val hasContent =
+                    _state.value.suggestionsSection != null ||
+                        _state.value.resumeSection != null ||
+                        _state.value.nextUpSection != null ||
+                        _state.value.views.isNotEmpty()
+                if (allCoreFailed && !hasContent) {
+                    _state.update {
+                        it.copy(
+                            error =
+                                Exception(
+                                    "Home could not be loaded. Check the connection and retry.",
+                                ),
+                        )
+                    }
+                }
             } catch (e: Exception) {
-                _state.emit(_state.value.copy(error = e))
+                Timber.e(e, "Home load failed")
+                val hasContent =
+                    _state.value.suggestionsSection != null ||
+                        _state.value.resumeSection != null ||
+                        _state.value.nextUpSection != null ||
+                        _state.value.views.isNotEmpty()
+                if (!hasContent) {
+                    _state.emit(
+                        _state.value.copy(
+                            error =
+                                Exception(
+                                    "Home could not be loaded. Check the connection and retry.",
+                                ),
+                        ),
+                    )
+                }
             }
             _state.emit(_state.value.copy(isLoading = false))
         }
     }
 
-    private suspend fun loadSection(load: suspend () -> Unit) {
-        try {
+    private data class SectionResult(val core: Boolean, val ok: Boolean)
+
+    private suspend fun loadSection(
+        name: String,
+        core: Boolean,
+        load: suspend () -> Unit,
+    ): SectionResult {
+        return try {
             load()
+            SectionResult(core = core, ok = true)
         } catch (e: Exception) {
-            _state.update { it.copy(error = it.error ?: e) }
+            Timber.e(e, "Home section $name failed")
+            SectionResult(core = core, ok = false)
         }
     }
 

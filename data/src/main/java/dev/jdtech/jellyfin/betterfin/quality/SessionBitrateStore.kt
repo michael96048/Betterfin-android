@@ -19,6 +19,10 @@ object SessionBitrateStore {
         return next
     }
 
+    fun setCap(bitrateBps: Int?) {
+        sessionMaxBitrateBps = bitrateBps
+    }
+
     fun reset() {
         sessionMaxBitrateBps = null
     }

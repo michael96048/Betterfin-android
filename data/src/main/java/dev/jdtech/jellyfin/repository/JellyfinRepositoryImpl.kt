@@ -376,6 +376,34 @@ class JellyfinRepositoryImpl(
             sources
         }
 
+    override suspend fun getDownloadUrl(
+        itemId: UUID,
+        mediaSourceId: String,
+        quality: dev.jdtech.jellyfin.betterfin.download.DownloadQuality,
+    ): String =
+        withContext(Dispatchers.IO) {
+            try {
+                if (!quality.transcodes) {
+                    jellyfinApi.libraryApi.getDownloadUrl(itemId)
+                } else {
+                    jellyfinApi.videoApi.getVideoStreamByContainerUrl(
+                        itemId = itemId,
+                        container = "mp4",
+                        static = false,
+                        mediaSourceId = mediaSourceId,
+                        videoCodec = "h264",
+                        audioCodec = "aac",
+                        videoBitRate = quality.maxBitrate,
+                        maxWidth = quality.maxWidth,
+                        maxHeight = quality.maxHeight,
+                    )
+                }
+            } catch (e: Exception) {
+                Timber.e(e)
+                getStreamUrl(itemId, mediaSourceId)
+            }
+        }
+
     override suspend fun getStreamUrl(itemId: UUID, mediaSourceId: String): String =
         withContext(Dispatchers.IO) {
             try {

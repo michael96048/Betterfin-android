@@ -3,17 +3,24 @@ package dev.jdtech.jellyfin.presentation.film.components
 import android.app.DownloadManager
 import android.os.Environment
 import android.os.StatFs
+import android.text.format.Formatter
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -26,9 +33,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
+import dev.jdtech.jellyfin.betterfin.download.DownloadQuality
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloaderState
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
@@ -45,7 +54,7 @@ fun ItemButtonsBar(
     onPlayClick: (startFromBeginning: Boolean) -> Unit,
     onMarkAsPlayedClick: () -> Unit,
     onMarkAsFavoriteClick: () -> Unit,
-    onDownloadClick: (storageIndex: Int) -> Unit,
+    onDownloadClick: (storageIndex: Int, quality: DownloadQuality) -> Unit,
     onDownloadCancelClick: () -> Unit,
     onDownloadDeleteClick: () -> Unit,
     onTrailerClick: (uri: String) -> Unit,
@@ -68,10 +77,12 @@ fun ItemButtonsBar(
         }
 
     var storageSelectionDialogOpen by remember { mutableStateOf(false) }
+    var qualityDialogOpen by remember { mutableStateOf(false) }
     var cancelDownloadDialogOpen by remember { mutableStateOf(false) }
     var deleteDownloadDialogOpen by remember { mutableStateOf(false) }
 
     var selectedStorageIndex by remember { mutableIntStateOf(0) }
+    var selectedQuality by remember { mutableStateOf(DownloadQuality.ORIGINAL) }
     var storageLocations = remember { context.getExternalFilesDirs(null) }
 
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
@@ -169,7 +180,7 @@ fun ItemButtonsBar(
                                     storageSelectionDialogOpen = true
                                 } else {
                                     selectedStorageIndex = 0
-                                    onDownloadClick(selectedStorageIndex)
+                                    qualityDialogOpen = true
                                 }
                             },
                         ) {
@@ -187,7 +198,9 @@ fun ItemButtonsBar(
                         DownloaderCard(
                             state = downloaderState,
                             onCancelClick = { cancelDownloadDialogOpen = true },
-                            onRetryClick = { onDownloadClick(selectedStorageIndex) },
+                            onRetryClick = {
+                                onDownloadClick(selectedStorageIndex, selectedQuality)
+                            },
                         )
                         Spacer(Modifier.height(MaterialTheme.spacings.small))
                     }
@@ -211,10 +224,51 @@ fun ItemButtonsBar(
                 storageLocations = locations,
                 onSelect = { storageIndex ->
                     selectedStorageIndex = storageIndex
-                    onDownloadClick(selectedStorageIndex)
                     storageSelectionDialogOpen = false
+                    qualityDialogOpen = true
                 },
                 onDismiss = { storageSelectionDialogOpen = false },
+            )
+        }
+        if (qualityDialogOpen) {
+            val originalSize = item.sources.firstOrNull()?.size ?: 0L
+            AlertDialog(
+                onDismissRequest = { qualityDialogOpen = false },
+                title = { Text(stringResource(CoreR.string.download_quality)) },
+                text = {
+                    Column {
+                        DownloadQuality.entries.forEach { quality ->
+                            val estimate =
+                                quality.estimatedSizeBytes(item.runtimeTicks, originalSize)
+                            val sizeLabel =
+                                estimate?.let { Formatter.formatFileSize(context, it) }.orEmpty()
+                            Row(
+                                modifier =
+                                    Modifier.fillMaxWidth()
+                                        .clickable {
+                                            selectedQuality = quality
+                                            qualityDialogOpen = false
+                                            onDownloadClick(selectedStorageIndex, quality)
+                                        }
+                                        .padding(vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(quality.label)
+                                if (sizeLabel.isNotBlank()) {
+                                    Text(
+                                        text = sizeLabel,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { qualityDialogOpen = false }) {
+                        Text(stringResource(CoreR.string.cancel))
+                    }
+                },
             )
         }
         if (cancelDownloadDialogOpen) {
@@ -247,7 +301,7 @@ private fun ItemButtonsBarPreview() {
             onPlayClick = {},
             onMarkAsPlayedClick = {},
             onMarkAsFavoriteClick = {},
-            onDownloadClick = {},
+            onDownloadClick = { _, _ -> },
             onDownloadCancelClick = {},
             onDownloadDeleteClick = {},
             onTrailerClick = {},
@@ -266,7 +320,7 @@ private fun ItemButtonsBarDownloadingPreview() {
             onPlayClick = {},
             onMarkAsPlayedClick = {},
             onMarkAsFavoriteClick = {},
-            onDownloadClick = {},
+            onDownloadClick = { _, _ -> },
             onDownloadCancelClick = {},
             onDownloadDeleteClick = {},
             onTrailerClick = {},

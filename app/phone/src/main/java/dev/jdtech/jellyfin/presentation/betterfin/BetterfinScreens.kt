@@ -1,11 +1,6 @@
 package dev.jdtech.jellyfin.presentation.betterfin
 
-import android.app.Activity
-import android.content.Intent
-import android.speech.RecognizerIntent
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -64,17 +60,6 @@ fun FeedbackScreen(
     var type by remember { mutableStateOf("bug") }
     var message by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
-    val voiceLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result
-            ->
-            if (result.resultCode == Activity.RESULT_OK) {
-                val spoken =
-                    result.data
-                        ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-                        ?.firstOrNull()
-                if (!spoken.isNullOrBlank()) message = spoken
-            }
-        }
 
     Scaffold(
         topBar = {
@@ -101,8 +86,38 @@ fun FeedbackScreen(
         ) {
             Text(stringResource(CoreR.string.feedback_privacy))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { type = "bug" }) { Text("Problem") }
-                OutlinedButton(onClick = { type = "feature" }) { Text("Feature") }
+                FilterChip(
+                    selected = type == "bug",
+                    onClick = { type = "bug" },
+                    label = { Text("Problem") },
+                    leadingIcon =
+                        if (type == "bug") {
+                            {
+                                Icon(
+                                    painterResource(CoreR.drawable.ic_check),
+                                    contentDescription = null,
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                )
+                FilterChip(
+                    selected = type == "feature",
+                    onClick = { type = "feature" },
+                    label = { Text("Feature") },
+                    leadingIcon =
+                        if (type == "feature") {
+                            {
+                                Icon(
+                                    painterResource(CoreR.drawable.ic_check),
+                                    contentDescription = null,
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                )
             }
             OutlinedTextField(
                 value = message,
@@ -110,20 +125,6 @@ fun FeedbackScreen(
                 modifier = Modifier.fillMaxWidth().height(160.dp),
                 label = { Text("Message") },
             )
-            OutlinedButton(
-                onClick = {
-                    val intent =
-                        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                            putExtra(
-                                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
-                            )
-                        }
-                    voiceLauncher.launch(intent)
-                },
-            ) {
-                Text(stringResource(CoreR.string.voice_search))
-            }
             localStore.lastCrashSummary()?.let { crash ->
                 Text("Last crash: $crash", style = MaterialTheme.typography.bodySmall)
             }

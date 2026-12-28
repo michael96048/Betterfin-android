@@ -13,10 +13,12 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.jdtech.jellyfin.betterfin.player.AudioTrackBadge
 import dev.jdtech.jellyfin.betterfin.prefs.BetterfinLocalStore
 import dev.jdtech.jellyfin.betterfin.quality.AutoQualityEngine
 import dev.jdtech.jellyfin.betterfin.quality.SessionBitrateStore
@@ -71,6 +73,7 @@ constructor(
                 currentTrickplay = null,
                 currentChapters = emptyList(),
                 fileLoaded = false,
+                audioTrackBadge = "1",
             ),
         )
     val uiState = _uiState.asStateFlow()
@@ -85,6 +88,7 @@ constructor(
         val currentTrickplay: Trickplay?,
         val currentChapters: List<PlayerChapter>,
         val fileLoaded: Boolean,
+        val audioTrackBadge: String,
     )
 
     private var items: MutableList<PlayerItem> = mutableListOf()
@@ -444,6 +448,69 @@ constructor(
         }
     }
 
+    override fun onTracksChanged(tracks: Tracks) {
+        updateAudioTrackBadge()
+    }
+
+    fun updateAudioTrackBadge() {
+        val groups =
+            player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO && it.isSupported }
+        val selectedIndex = groups.indexOfFirst { it.isSelected }.takeIf { it >= 0 } ?: 0
+        val language = groups.getOrNull(selectedIndex)?.mediaTrackGroup?.getFormat(0)?.language
+        _uiState.update {
+            it.copy(audioTrackBadge = AudioTrackBadge.label(language, selectedIndex + 1))
+        }
+    }
+
+    fun applyPlaybackQuality(bitrateBps: Int?) {
+        SessionBitrateStore.setCap(bitrateBps)
+        reloadCurrentStream()
+    }
+
+    fun setAutoQualityEnabled(enabled: Boolean) {
+        appPreferences.setValue(appPreferences.autoQuality, enabled)
+    }
+
+    fun playbackStats(): String {
+        val videoGroup =
+            player.currentTracks.groups.firstOrNull {
+                it.type == C.TRACK_TYPE_VIDEO && it.isSelected
+            }
+        val audioGroup =
+            player.currentTracks.groups.firstOrNull {
+                it.type == C.TRACK_TYPE_AUDIO && it.isSelected
+            }
+        val format = videoGroup?.mediaTrackGroup?.getFormat(0)
+        val audio = audioGroup?.mediaTrackGroup?.getFormat(0)
+        return buildString {
+            appendLine("Title: ${_uiState.value.currentItemTitle}")
+            appendLine("Resolution: ${format?.width ?: 0}x${format?.height ?: 0}")
+            appendLine("Video codec: ${format?.codecs ?: format?.sampleMimeType ?: "unknown"}")
+            appendLine("Video bitrate: ${format?.bitrate ?: 0}")
+            appendLine("Audio codec: ${audio?.codecs ?: audio?.sampleMimeType ?: "unknown"}")
+            appendLine("Audio language: ${audio?.language ?: "unknown"}")
+            appendLine("Speed: ${playbackSpeed}x")
+            appendLine("Session cap: ${SessionBitrateStore.sessionMaxBitrateBps ?: "none"}")
+        }
+    }
+
+    private fun reloadCurrentStream() {
+        val position = player.currentPosition
+        val mediaId = player.currentMediaItem?.mediaId ?: return
+        viewModelScope.launch {
+            val item = items.firstOrNull { it.itemId.toString() == mediaId } ?: return@launch
+            val refreshed =
+                runCatching { repository.getMediaSources(item.itemId, true) }
+                    .getOrNull()
+                    ?.firstOrNull() ?: return@launch
+            val mediaItem = item.copy(mediaSourceUri = refreshed.path).toMediaItem()
+            player.replaceMediaItem(player.currentMediaItemIndex, mediaItem)
+            player.prepare()
+            player.seekTo(position)
+            player.play()
+        }
+    }
+
     override fun onPlaybackStateChanged(state: Int) {
         var stateString = "UNKNOWN_STATE             -"
         when (state) {
@@ -522,20 +589,7 @@ constructor(
             )
             .show()
         Timber.i("Auto quality stepping down to $next bps")
-        val position = player.currentPosition
-        val mediaId = player.currentMediaItem?.mediaId ?: return
-        viewModelScope.launch {
-            val item = items.firstOrNull { it.itemId.toString() == mediaId } ?: return@launch
-            val refreshed =
-                runCatching { repository.getMediaSources(item.itemId, true) }
-                    .getOrNull()
-                    ?.firstOrNull() ?: return@launch
-            val mediaItem = item.copy(mediaSourceUri = refreshed.path).toMediaItem()
-            player.replaceMediaItem(player.currentMediaItemIndex, mediaItem)
-            player.prepare()
-            player.seekTo(position)
-            player.play()
-        }
+        reloadCurrentStream()
     }
 
     fun switchToTrack(trackType: @C.TrackType Int, index: Int) {

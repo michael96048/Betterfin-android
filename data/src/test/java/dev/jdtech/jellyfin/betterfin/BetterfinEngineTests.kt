@@ -1,6 +1,8 @@
 package dev.jdtech.jellyfin.betterfin
 
+import dev.jdtech.jellyfin.betterfin.download.DownloadQuality
 import dev.jdtech.jellyfin.betterfin.genre.GenreFilter
+import dev.jdtech.jellyfin.betterfin.player.AudioTrackBadge
 import dev.jdtech.jellyfin.betterfin.quality.AutoQualityEngine
 import dev.jdtech.jellyfin.betterfin.quality.LowQualityDetector
 import dev.jdtech.jellyfin.betterfin.search.SearchMatcher
@@ -95,5 +97,21 @@ class BetterfinEngineTests {
     fun unlockCodesMustMatchFriendsAndFamilyFormat() {
         assertTrue(UnlockCode.isWellFormed("BF-ABCD-1234"))
         assertFalse(UnlockCode.isWellFormed("bad-code"))
+    }
+
+    @Test
+    fun audioTrackBadgeMapsLanguageCodes() {
+        assertEquals("EN", AudioTrackBadge.label("eng", 1))
+        assertEquals("JP", AudioTrackBadge.label("jpn", 2))
+        assertEquals("SP", AudioTrackBadge.label("spa", 3))
+        assertEquals("FR", AudioTrackBadge.label("fre", 4))
+        assertEquals("2", AudioTrackBadge.label(null, 2))
+    }
+
+    @Test
+    fun downloadQualityEstimatesTranscodedSize() {
+        val runtimeTicks = 3_600L * 10_000_000L
+        assertEquals(3_600_000_000L, DownloadQuality.P1080_HIGH.estimatedSizeBytes(runtimeTicks, 0))
+        assertEquals(1234L, DownloadQuality.ORIGINAL.estimatedSizeBytes(runtimeTicks, 1234L))
     }
 }

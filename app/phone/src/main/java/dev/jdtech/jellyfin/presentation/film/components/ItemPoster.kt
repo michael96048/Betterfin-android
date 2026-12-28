@@ -19,17 +19,26 @@ enum class Direction {
 }
 
 @Composable
-fun ItemPoster(item: FindroidItem, direction: Direction, modifier: Modifier = Modifier) {
+fun ItemPoster(
+    item: FindroidItem,
+    direction: Direction,
+    modifier: Modifier = Modifier,
+    preferSeriesPoster: Boolean = false,
+) {
     val context = LocalContext.current
     var imageUri = item.images.primary
 
     when (direction) {
         Direction.HORIZONTAL -> {
-            if (item is FindroidMovie) imageUri = item.images.backdrop
+            if (item is FindroidMovie) imageUri = item.images.backdrop ?: item.images.primary
+            if (item is FindroidEpisode && preferSeriesPoster) {
+                imageUri = item.images.showPrimary ?: item.images.primary
+            }
         }
         Direction.VERTICAL -> {
             when (item) {
-                is FindroidEpisode -> imageUri = item.images.showPrimary
+                is FindroidEpisode -> imageUri = item.images.showPrimary ?: item.images.primary
+                is FindroidMovie -> imageUri = item.images.primary
             }
         }
     }
