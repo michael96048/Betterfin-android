@@ -126,4 +126,8 @@ interface JellyfinRepository {
     suspend fun getDownloads(): List<FindroidItem>
 
     fun getUserId(): UUID
+
+    fun getAccessToken(): String?
+
+    suspend fun videoTranscodingAllowed(): Boolean
 }

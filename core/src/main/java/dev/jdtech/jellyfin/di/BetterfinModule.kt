@@ -9,9 +9,11 @@ import dagger.hilt.components.SingletonComponent
 import dev.jdtech.jellyfin.api.JellyfinApi
 import dev.jdtech.jellyfin.betterfin.BetterfinLibraryService
 import dev.jdtech.jellyfin.betterfin.api.BetterfinApiClient
+import dev.jdtech.jellyfin.betterfin.errors.AutoErrorReporter
 import dev.jdtech.jellyfin.betterfin.prefs.BetterfinLocalStore
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.repository.JellyfinRepository
+import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import javax.inject.Singleton
 
 @Module
@@ -38,5 +40,14 @@ object BetterfinModule {
         localStore: BetterfinLocalStore,
     ): BetterfinLibraryService {
         return BetterfinLibraryService(jellyfinApi, repository, database, localStore)
+    }
+
+    @Singleton
+    @Provides
+    fun provideAutoErrorReporter(
+        api: BetterfinApiClient,
+        appPreferences: AppPreferences,
+    ): AutoErrorReporter {
+        return AutoErrorReporter(api, appPreferences)
     }
 }

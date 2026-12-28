@@ -139,6 +139,18 @@ constructor(
                     }
                 }
             }
+            is LibraryAction.MarkPlayed -> {
+                viewModelScope.launch {
+                    jellyfinRepository.markAsPlayed(action.item.id)
+                    loadItems()
+                }
+            }
+            is LibraryAction.MarkUnplayed -> {
+                viewModelScope.launch {
+                    jellyfinRepository.markAsUnplayed(action.item.id)
+                    loadItems()
+                }
+            }
             else -> Unit
         }
     }

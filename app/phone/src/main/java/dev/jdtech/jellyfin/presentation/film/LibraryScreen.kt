@@ -215,6 +215,8 @@ private fun LibraryScreenLayout(
                             item = item,
                             direction = Direction.VERTICAL,
                             onClick = { onAction(LibraryAction.OnItemClick(item)) },
+                            onMarkPlayed = { onAction(LibraryAction.MarkPlayed(item)) },
+                            onMarkUnplayed = { onAction(LibraryAction.MarkUnplayed(item)) },
                         )
                     }
                 }
@@ -233,6 +235,8 @@ private fun LibraryScreenLayout(
                                 item = item,
                                 direction = Direction.VERTICAL,
                                 onClick = { onAction(LibraryAction.OnItemClick(item)) },
+                                onMarkPlayed = { onAction(LibraryAction.MarkPlayed(item)) },
+                                onMarkUnplayed = { onAction(LibraryAction.MarkUnplayed(item)) },
                                 modifier = Modifier.animateItem(),
                             )
                         }

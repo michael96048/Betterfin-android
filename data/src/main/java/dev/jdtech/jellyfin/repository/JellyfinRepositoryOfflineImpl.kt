@@ -330,4 +330,8 @@ class JellyfinRepositoryOfflineImpl(
     override fun getUserId(): UUID {
         return jellyfinApi.userId!!
     }
+
+    override fun getAccessToken(): String? = jellyfinApi.api.accessToken
+
+    override suspend fun videoTranscodingAllowed(): Boolean = false
 }

@@ -158,6 +158,8 @@ private fun HomeScreenLayout(state: HomeState, onAction: (HomeAction) -> Unit) {
                             section = section.homeSection,
                             itemsPadding = itemsPadding,
                             onAction = onAction,
+                            onMarkPlayed = { onAction(HomeAction.OnMarkPlayed(it)) },
+                            onMarkUnplayed = { onAction(HomeAction.OnMarkUnplayed(it)) },
                             modifier = Modifier.animateItem(),
                         )
                     }
@@ -169,19 +171,10 @@ private fun HomeScreenLayout(state: HomeState, onAction: (HomeAction) -> Unit) {
                             itemsPadding = itemsPadding,
                             onAction = onAction,
                             onRemove = { pendingRemove = it to false },
-                            modifier = Modifier.animateItem(),
-                        )
-                    }
-                }
-                state.nextUpSection?.let { section ->
-                    item(key = section.id) {
-                        HomeSection(
-                            section = section.homeSection,
-                            itemsPadding = itemsPadding,
-                            onAction = onAction,
-                            onRemove = { pendingRemove = it to true },
                             direction = Direction.VERTICAL,
                             preferSeriesPoster = true,
+                            onMarkPlayed = { onAction(HomeAction.OnMarkPlayed(it)) },
+                            onMarkUnplayed = { onAction(HomeAction.OnMarkUnplayed(it)) },
                             modifier = Modifier.animateItem(),
                         )
                     }
@@ -192,6 +185,8 @@ private fun HomeScreenLayout(state: HomeState, onAction: (HomeAction) -> Unit) {
                             section = section.homeSection,
                             itemsPadding = itemsPadding,
                             onAction = onAction,
+                            onMarkPlayed = { onAction(HomeAction.OnMarkPlayed(it)) },
+                            onMarkUnplayed = { onAction(HomeAction.OnMarkUnplayed(it)) },
                             modifier = Modifier.animateItem(),
                         )
                     }
@@ -228,10 +223,9 @@ private fun HomeScreenLayout(state: HomeState, onAction: (HomeAction) -> Unit) {
             confirmButton = {
                 TextButton(
                     onClick = {
+                        onAction(HomeAction.OnRemoveFromContinueWatching(item))
                         if (nextUp) {
                             onAction(HomeAction.OnRemoveFromNextUp(item))
-                        } else {
-                            onAction(HomeAction.OnRemoveFromContinueWatching(item))
                         }
                         pendingRemove = null
                     },

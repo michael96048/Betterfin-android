@@ -18,7 +18,6 @@ object HomeRowCatalog {
             SUGGESTIONS,
             RECOMMENDED,
             CONTINUE_WATCHING,
-            NEXT_UP,
             PINNED_PLAYLISTS,
             LATEST,
         )

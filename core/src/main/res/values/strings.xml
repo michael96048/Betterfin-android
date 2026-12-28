@@ -114,6 +114,10 @@
     <string name="remove_from_continue_watching_message">This will remove it from your Continue Watching list without marking it watched.</string>
     <string name="home_load_failed">Home could not be loaded. Check the connection and retry.</string>
     <string name="download_quality">Download Quality</string>
+    <string name="download_requires_transcoding">Requires server-side transcoding. Some servers may be configured to never transcode.</string>
+    <string name="download_transcode_unavailable">This server does not allow transcoding. Download Original Quality instead?</string>
+    <string name="download_original_quality">Download Original Quality</string>
+    <string name="feedback_sent_thanks">Feedback Sent — Thank you!</string>
     <string name="shuffle">Shuffle</string>
     <string name="more_options">More options</string>
     <string name="playback_options">Playback options</string>

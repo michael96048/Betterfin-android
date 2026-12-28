@@ -10,22 +10,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -51,13 +44,15 @@ fun ItemCard(
     onLongClick: (() -> Unit)? = null,
     preferSeriesPoster: Boolean = false,
     onOverflowRemove: (() -> Unit)? = null,
+    onMarkPlayed: (() -> Unit)? = null,
+    onMarkUnplayed: (() -> Unit)? = null,
+    showOverflow: Boolean = true,
 ) {
     val width =
         when (direction) {
             Direction.HORIZONTAL -> 260
             Direction.VERTICAL -> 150
         }
-    var menuOpen by remember { mutableStateOf(false) }
     Column(
         modifier =
             modifier
@@ -84,29 +79,18 @@ fun ItemCard(
                     if (item.isDownloaded()) DownloadedBadge()
                     if (item.played) PlayedBadge()
                     item.unplayedItemCount?.takeIf { it > 0 }?.let { ItemCountBadge(it) }
-                    if (onOverflowRemove != null) {
-                        Box {
-                            IconButton(onClick = { menuOpen = true }) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_more_vert),
-                                    contentDescription = stringResource(R.string.more_options),
-                                )
-                            }
-                            DropdownMenu(
-                                expanded = menuOpen,
-                                onDismissRequest = { menuOpen = false },
-                            ) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(stringResource(R.string.remove_from_continue_watching))
-                                    },
-                                    onClick = {
-                                        menuOpen = false
-                                        onOverflowRemove()
-                                    },
-                                )
-                            }
-                        }
+                    if (
+                        showOverflow &&
+                            (onMarkPlayed != null ||
+                                onMarkUnplayed != null ||
+                                onOverflowRemove != null)
+                    ) {
+                        ItemOverflowMenu(
+                            item = item,
+                            onMarkPlayed = onMarkPlayed,
+                            onMarkUnplayed = onMarkUnplayed,
+                            onRemoveFromContinueWatching = onOverflowRemove,
+                        )
                     }
                 }
                 if (direction == Direction.HORIZONTAL) {

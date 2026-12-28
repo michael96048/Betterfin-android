@@ -62,8 +62,13 @@ class BetterfinApiClient(
 
     suspend fun submitFeedback(payload: JSONObject): Boolean =
         withContext(Dispatchers.IO) {
-            post("/api/feedback", payload) != null || post("/v1/feedback", payload) != null
+            post("/api/feedback", payload) != null ||
+                post("/v1/feedback", payload) != null ||
+                post("/api/v1/feedback", payload) != null
         }
+
+    suspend fun submitErrorReport(payload: JSONObject): Boolean =
+        withContext(Dispatchers.IO) { post("/api/v1/feedback", payload) != null }
 
     private fun post(path: String, body: JSONObject): JSONObject? {
         return try {

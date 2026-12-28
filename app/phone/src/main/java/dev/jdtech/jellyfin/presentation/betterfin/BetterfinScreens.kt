@@ -60,6 +60,7 @@ fun FeedbackScreen(
     var type by remember { mutableStateOf("bug") }
     var message by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
+    var sent by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -85,6 +86,22 @@ fun FeedbackScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(CoreR.string.feedback_privacy))
+            if (sent) {
+                androidx.compose.material3.Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors =
+                        androidx.compose.material3.CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        ),
+                ) {
+                    Text(
+                        text = stringResource(CoreR.string.feedback_sent_thanks),
+                        modifier = Modifier.padding(20.dp),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = type == "bug",
@@ -143,12 +160,13 @@ fun FeedbackScreen(
                         localStore.lastCrashSummary()?.let { payload.put("errorCode", it.take(80)) }
                         val ok = api.submitFeedback(payload)
                         sending = false
-                        Toast.makeText(
-                                context,
-                                if (ok) "Feedback sent" else "Unable to send feedback",
-                                Toast.LENGTH_LONG,
-                            )
-                            .show()
+                        if (ok) {
+                            message = ""
+                            sent = true
+                        } else {
+                            Toast.makeText(context, "Unable to send feedback", Toast.LENGTH_LONG)
+                                .show()
+                        }
                     }
                 },
             ) {

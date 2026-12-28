@@ -390,7 +390,10 @@ constructor(
                             getSegments(item.itemId)
                         }
 
-                        if (appPreferences.getValue(appPreferences.playerTrickplay)) {
+                        if (
+                            appPreferences.getValue(appPreferences.playerTrickplay) &&
+                                !dev.jdtech.jellyfin.betterfin.bandwidth.LowBandwidthStore.active
+                        ) {
                             getTrickplay(item)
                         }
 

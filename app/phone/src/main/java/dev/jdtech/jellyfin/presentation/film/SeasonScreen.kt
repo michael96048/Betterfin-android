@@ -215,6 +215,8 @@ private fun SeasonScreenLayout(state: SeasonState, onAction: (SeasonAction) -> U
                     EpisodeCard(
                         episode = episode,
                         onClick = { onAction(SeasonAction.NavigateToItem(episode)) },
+                        onMarkPlayed = { onAction(SeasonAction.MarkEpisodePlayed(episode.id)) },
+                        onMarkUnplayed = { onAction(SeasonAction.MarkEpisodeUnplayed(episode.id)) },
                         modifier = Modifier.padding(start = paddingStart, end = paddingEnd),
                     )
                 }
@@ -227,6 +229,13 @@ private fun SeasonScreenLayout(state: SeasonState, onAction: (SeasonAction) -> U
             onBackClick = { onAction(SeasonAction.OnBackClick) },
             onHomeClick = { onAction(SeasonAction.OnHomeClick) },
         ) {
+            state.season?.let { season ->
+                dev.jdtech.jellyfin.presentation.film.components.ItemOverflowMenu(
+                    item = season,
+                    onMarkPlayed = { onAction(SeasonAction.MarkAsPlayed) },
+                    onMarkUnplayed = { onAction(SeasonAction.UnmarkAsPlayed) },
+                )
+            }
             Spacer(modifier = Modifier.width(4.dp))
             state.season?.let { season ->
                 Button(

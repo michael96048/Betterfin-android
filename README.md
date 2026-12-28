@@ -2,7 +2,7 @@
 
 Betterfin is an independent Android app for phones and tablets. Point it at a Jellyfin server you host, browse movies and TV, and play them with Betterfin’s watch-state, search, playlist, and home-screen tools.
 
-Current version: **v0.1.0-beta.8**
+Current version: **v0.1.0-beta.9**
 
 The application id is `com.betterfin.android`, so Betterfin installs alongside other clients on the same device.
 
@@ -29,6 +29,8 @@ Betterfin requires Jellyfin server version 12.0 or higher. Betterfin itself does
 - **Play Trailer**, Parents Guide, and Rotten Tomatoes scores on details screens
 - **CAM / low-quality movie banner** with upgrade reminders
 - **Separate Anime and Animation** genre filters
+- **Unified Continue Watching** row that includes Next Up
+- **Low Bandwidth Mode** and optional auto-sent sanitized error reports
 
 ## Privacy and Terms
 

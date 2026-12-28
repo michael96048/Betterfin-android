@@ -351,6 +351,16 @@ private fun EpisodeScreenLayout(
             onBackClick = { onAction(EpisodeAction.OnBackClick) },
             onHomeClick = { onAction(EpisodeAction.OnHomeClick) },
         ) {
+            state.episode?.let { episode ->
+                dev.jdtech.jellyfin.presentation.film.components.ItemOverflowMenu(
+                    item = episode,
+                    onMarkPlayed = { onAction(EpisodeAction.MarkAsPlayed) },
+                    onMarkUnplayed = { onAction(EpisodeAction.UnmarkAsPlayed) },
+                    onRemoveFromContinueWatching = {
+                        onAction(EpisodeAction.RemoveFromContinueWatching)
+                    },
+                )
+            }
             Spacer(modifier = Modifier.width(4.dp))
             state.episode?.let { episode ->
                 Button(

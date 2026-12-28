@@ -135,6 +135,26 @@ constructor(
         )
     }
 
+    suspend fun loadUnifiedContinueWatching(): List<FindroidItem> {
+        val resume = repository.getResumeItems()
+        val nextUp = filterHiddenNextUp(repository.getNextUp())
+        val filledNextUp = nextUp.map { episode ->
+            if (episode.lastPlayedEpochMs > 0L) {
+                episode
+            } else {
+                val seriesPlayed = runCatching {
+                    repository.getShow(episode.seriesId).lastPlayedEpochMs
+                }
+                    .getOrDefault(0L)
+                episode.copy(lastPlayedEpochMs = seriesPlayed)
+            }
+        }
+        return dev.jdtech.jellyfin.betterfin.home.UnifiedContinueWatching.merge(
+            resume,
+            filledNextUp,
+        )
+    }
+
     suspend fun filterHiddenNextUp(items: List<FindroidEpisode>): List<FindroidEpisode> {
         val hidden = hiddenNextUpSeriesIds().map { it.lowercase() }.toSet()
         if (hidden.isEmpty()) return items

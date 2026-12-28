@@ -19,4 +19,8 @@ sealed interface HomeAction {
     data class OnRemoveFromContinueWatching(val item: FindroidItem) : HomeAction
 
     data class OnRemoveFromNextUp(val item: FindroidItem) : HomeAction
+
+    data class OnMarkPlayed(val item: FindroidItem) : HomeAction
+
+    data class OnMarkUnplayed(val item: FindroidItem) : HomeAction
 }

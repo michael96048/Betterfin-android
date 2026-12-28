@@ -829,6 +829,27 @@ class SettingsViewModel @Inject constructor(private val appPreferences: AppPrefe
                                 nameStringResource = R.string.who_watching,
                                 backendPreference = appPreferences.whoWatching,
                             ),
+                            PreferenceSwitch(
+                                nameStringResource = R.string.auto_send_error_reports,
+                                descriptionStringRes = R.string.auto_send_error_reports_summary,
+                                backendPreference = appPreferences.autoSendErrorReports,
+                            ),
+                            PreferenceSwitch(
+                                nameStringResource = R.string.low_bandwidth_mode,
+                                descriptionStringRes = R.string.low_bandwidth_mode_summary,
+                                backendPreference = appPreferences.lowBandwidthMode,
+                            ),
+                            PreferenceSelect(
+                                nameStringResource = R.string.low_bandwidth_bitrate,
+                                backendPreference = appPreferences.lowBandwidthBitrate,
+                                options = R.array.low_bandwidth_bitrates,
+                                optionValues = R.array.low_bandwidth_bitrate_values,
+                            ),
+                            PreferenceSwitch(
+                                nameStringResource = R.string.low_bandwidth_cellular,
+                                descriptionStringRes = R.string.low_bandwidth_cellular_summary,
+                                backendPreference = appPreferences.lowBandwidthCellular,
+                            ),
                             PreferenceCategory(
                                 nameStringResource = R.string.customize_home_rows,
                                 iconDrawableId = R.drawable.ic_layout_dashboard,

@@ -34,6 +34,7 @@ data class FindroidShow(
     val providerIds: Map<String, String> = emptyMap(),
     override val images: FindroidImages,
     override val chapters: List<FindroidChapter> = emptyList(),
+    override val lastPlayedEpochMs: Long = 0L,
 ) : FindroidItem
 
 fun BaseItemDto.toFindroidShow(jellyfinRepository: JellyfinRepository): FindroidShow {
@@ -62,6 +63,7 @@ fun BaseItemDto.toFindroidShow(jellyfinRepository: JellyfinRepository): Findroid
         tags = tags ?: emptyList(),
         providerIds = providerIds?.mapValues { it.value.orEmpty() } ?: emptyMap(),
         images = toFindroidImages(jellyfinRepository),
+        lastPlayedEpochMs = userData?.lastPlayedDate.toEpochMs(),
     )
 }
 

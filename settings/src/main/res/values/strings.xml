@@ -115,6 +115,13 @@
     <string name="auto_quality">Auto Quality</string>
     <string name="auto_quality_summary">Temporarily lower streaming quality after repeated buffering. Your saved quality preference is not changed.</string>
     <string name="who_watching">Who\'s watching?</string>
+    <string name="auto_send_error_reports">Auto-Send Error Reports</string>
+    <string name="auto_send_error_reports_summary">Automatically send sanitized crash and error reports. Turn off to opt out.</string>
+    <string name="low_bandwidth_mode">Low Bandwidth Mode</string>
+    <string name="low_bandwidth_mode_summary">Cap playback quality and load smaller artwork on weak connections.</string>
+    <string name="low_bandwidth_bitrate">Low Bandwidth Max Quality / Bitrate</string>
+    <string name="low_bandwidth_cellular">Auto-Enable on Cellular Data</string>
+    <string name="low_bandwidth_cellular_summary">Use Low Bandwidth Mode on cellular or metered networks and restore normal quality on Wi-Fi.</string>
     <string name="customize_home_rows">Customize Home rows</string>
     <string name="playlists">Show-Shuffle playlists</string>
     <string name="feedback">Feedback &amp; Crash Reports</string>

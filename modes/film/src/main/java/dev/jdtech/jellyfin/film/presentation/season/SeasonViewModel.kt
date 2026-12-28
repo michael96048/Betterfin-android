@@ -63,6 +63,18 @@ class SeasonViewModel @Inject constructor(private val repository: JellyfinReposi
                     loadSeason(seasonId)
                 }
             }
+            is SeasonAction.MarkEpisodePlayed -> {
+                viewModelScope.launch {
+                    repository.markAsPlayed(action.episodeId)
+                    loadSeason(seasonId)
+                }
+            }
+            is SeasonAction.MarkEpisodeUnplayed -> {
+                viewModelScope.launch {
+                    repository.markAsUnplayed(action.episodeId)
+                    loadSeason(seasonId)
+                }
+            }
             else -> Unit
         }
     }

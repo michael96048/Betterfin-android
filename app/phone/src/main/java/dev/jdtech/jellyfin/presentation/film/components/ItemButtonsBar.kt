@@ -242,7 +242,7 @@ fun ItemButtonsBar(
                                 quality.estimatedSizeBytes(item.runtimeTicks, originalSize)
                             val sizeLabel =
                                 estimate?.let { Formatter.formatFileSize(context, it) }.orEmpty()
-                            Row(
+                            Column(
                                 modifier =
                                     Modifier.fillMaxWidth()
                                         .clickable {
@@ -251,12 +251,26 @@ fun ItemButtonsBar(
                                             onDownloadClick(selectedStorageIndex, quality)
                                         }
                                         .padding(vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Text(quality.label)
-                                if (sizeLabel.isNotBlank()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(quality.label)
+                                    if (sizeLabel.isNotBlank()) {
+                                        Text(
+                                            text = sizeLabel,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                if (quality.transcodes) {
                                     Text(
-                                        text = sizeLabel,
+                                        text =
+                                            stringResource(
+                                                CoreR.string.download_requires_transcoding,
+                                            ),
+                                        style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
@@ -266,6 +280,28 @@ fun ItemButtonsBar(
                 },
                 confirmButton = {
                     TextButton(onClick = { qualityDialogOpen = false }) {
+                        Text(stringResource(CoreR.string.cancel))
+                    }
+                },
+            )
+        }
+        if (downloaderState?.transcodeBlocked == true) {
+            AlertDialog(
+                onDismissRequest = onDownloadCancelClick,
+                title = { Text(stringResource(CoreR.string.download_quality)) },
+                text = { Text(stringResource(CoreR.string.download_transcode_unavailable)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            selectedQuality = DownloadQuality.ORIGINAL
+                            onDownloadClick(selectedStorageIndex, DownloadQuality.ORIGINAL)
+                        },
+                    ) {
+                        Text(stringResource(CoreR.string.download_original_quality))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = onDownloadCancelClick) {
                         Text(stringResource(CoreR.string.cancel))
                     }
                 },

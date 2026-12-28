@@ -31,4 +31,8 @@ sealed interface ShowAction {
     data object ShuffleShows : ShowAction
 
     data object RemoveFromNextUp : ShowAction
+
+    data class MarkSeasonPlayed(val seasonId: UUID) : ShowAction
+
+    data class MarkSeasonUnplayed(val seasonId: UUID) : ShowAction
 }

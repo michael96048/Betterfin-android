@@ -14,4 +14,8 @@ sealed interface LibraryAction {
     data class SelectGenre(val genre: String?) : LibraryAction
 
     data object ShuffleShows : LibraryAction
+
+    data class MarkPlayed(val item: FindroidItem) : LibraryAction
+
+    data class MarkUnplayed(val item: FindroidItem) : LibraryAction
 }

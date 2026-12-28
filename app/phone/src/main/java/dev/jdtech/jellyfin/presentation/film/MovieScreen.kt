@@ -341,7 +341,21 @@ private fun MovieScreenLayout(
             hasHomeButton = true,
             onBackClick = { onAction(MovieAction.OnBackClick) },
             onHomeClick = { onAction(MovieAction.OnHomeClick) },
-        )
+        ) {
+            state.movie?.let { movie ->
+                dev.jdtech.jellyfin.presentation.film.components.ItemOverflowMenu(
+                    item = movie,
+                    onMarkPlayed = { onAction(MovieAction.MarkAsPlayed) },
+                    onMarkUnplayed = { onAction(MovieAction.UnmarkAsPlayed) },
+                    onRemoveFromContinueWatching =
+                        if (movie.playbackPositionTicks > 0) {
+                            { onAction(MovieAction.RemoveFromContinueWatching) }
+                        } else {
+                            null
+                        },
+                )
+            }
+        }
     }
 }
 

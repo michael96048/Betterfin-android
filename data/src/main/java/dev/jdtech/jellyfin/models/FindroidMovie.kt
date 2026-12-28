@@ -35,6 +35,7 @@ data class FindroidMovie(
     override val images: FindroidImages,
     override val chapters: List<FindroidChapter>,
     override val trickplayInfo: Map<String, FindroidTrickplayInfo>?,
+    override val lastPlayedEpochMs: Long = 0L,
 ) : FindroidItem, FindroidSources
 
 suspend fun BaseItemDto.toFindroidMovie(
@@ -58,6 +59,7 @@ suspend fun BaseItemDto.toFindroidMovie(
         canDownload = canDownload == true,
         runtimeTicks = runTimeTicks ?: 0,
         playbackPositionTicks = userData?.playbackPositionTicks ?: 0,
+        lastPlayedEpochMs = userData?.lastPlayedDate.toEpochMs(),
         premiereDate = premiereDate,
         communityRating = communityRating,
         genres = genres ?: emptyList(),

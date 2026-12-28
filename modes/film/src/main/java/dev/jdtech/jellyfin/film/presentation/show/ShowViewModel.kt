@@ -118,6 +118,18 @@ constructor(
                     loadShow(showId)
                 }
             }
+            is ShowAction.MarkSeasonPlayed -> {
+                viewModelScope.launch {
+                    repository.markAsPlayed(action.seasonId)
+                    loadShow(showId)
+                }
+            }
+            is ShowAction.MarkSeasonUnplayed -> {
+                viewModelScope.launch {
+                    repository.markAsUnplayed(action.seasonId)
+                    loadShow(showId)
+                }
+            }
             else -> Unit
         }
     }

@@ -309,7 +309,7 @@ class JellyfinRepositoryImpl(
         withContext(Dispatchers.IO) {
             val sources = mutableListOf<FindroidSource>()
             val sessionCap = SessionBitrateStore.sessionMaxBitrateBps
-            val streamingBitrate = sessionCap ?: 1_000_000_000
+            val streamingBitrate = SessionBitrateStore.apply(sessionCap ?: 1_000_000_000)
             sources.addAll(
                 jellyfinApi.mediaInfoApi
                     .getPostedPlaybackInfo(
@@ -383,21 +383,23 @@ class JellyfinRepositoryImpl(
     ): String =
         withContext(Dispatchers.IO) {
             try {
-                if (!quality.transcodes) {
-                    jellyfinApi.libraryApi.getDownloadUrl(itemId)
-                } else {
-                    jellyfinApi.videoApi.getVideoStreamByContainerUrl(
-                        itemId = itemId,
-                        container = "mp4",
-                        static = false,
-                        mediaSourceId = mediaSourceId,
-                        videoCodec = "h264",
-                        audioCodec = "aac",
-                        videoBitRate = quality.maxBitrate,
-                        maxWidth = quality.maxWidth,
-                        maxHeight = quality.maxHeight,
-                    )
-                }
+                val raw =
+                    if (!quality.transcodes) {
+                        jellyfinApi.libraryApi.getDownloadUrl(itemId)
+                    } else {
+                        jellyfinApi.videoApi.getVideoStreamByContainerUrl(
+                            itemId = itemId,
+                            container = "mp4",
+                            static = false,
+                            mediaSourceId = mediaSourceId,
+                            videoCodec = "h264",
+                            audioCodec = "aac",
+                            videoBitRate = quality.maxBitrate,
+                            maxWidth = quality.maxWidth,
+                            maxHeight = quality.maxHeight,
+                        )
+                    }
+                authenticateUrl(raw)
             } catch (e: Exception) {
                 Timber.e(e)
                 getStreamUrl(itemId, mediaSourceId)
@@ -663,4 +665,26 @@ class JellyfinRepositoryImpl(
     override fun getUserId(): UUID {
         return jellyfinApi.userId!!
     }
+
+    override fun getAccessToken(): String? = jellyfinApi.api.accessToken
+
+    private fun authenticateUrl(url: String): String {
+        val token = jellyfinApi.api.accessToken ?: return url
+        if (url.contains("api_key=")) return url
+        val separator = if (url.contains("?")) "&" else "?"
+        return "$url${separator}api_key=$token"
+    }
+
+    override suspend fun videoTranscodingAllowed(): Boolean =
+        withContext(Dispatchers.IO) {
+            try {
+                jellyfinApi.userApi
+                    .getCurrentUser()
+                    .content
+                    .policy
+                    ?.enableVideoPlaybackTranscoding != false
+            } catch (_: Exception) {
+                true
+            }
+        }
 }

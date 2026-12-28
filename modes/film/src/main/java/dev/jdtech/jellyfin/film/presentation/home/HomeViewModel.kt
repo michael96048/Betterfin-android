@@ -70,7 +70,6 @@ constructor(
                                 loadSection("recommended", core = false) { loadRecommended() }
                             },
                             async { loadSection("resume", core = true) { loadResumeItems() } },
-                            async { loadSection("nextUp", core = true) { loadNextUpItems() } },
                             async {
                                 loadSection("pinned", core = false) { loadPinnedPlaylists() }
                             },
@@ -84,7 +83,6 @@ constructor(
                 val hasContent =
                     _state.value.suggestionsSection != null ||
                         _state.value.resumeSection != null ||
-                        _state.value.nextUpSection != null ||
                         _state.value.views.isNotEmpty()
                 if (allCoreFailed && !hasContent) {
                     _state.update {
@@ -101,7 +99,6 @@ constructor(
                 val hasContent =
                     _state.value.suggestionsSection != null ||
                         _state.value.resumeSection != null ||
-                        _state.value.nextUpSection != null ||
                         _state.value.views.isNotEmpty()
                 if (!hasContent) {
                     _state.emit(
@@ -167,7 +164,7 @@ constructor(
             return
         }
 
-        val resumeItems = repository.getResumeItems()
+        val resumeItems = betterfinLibraryService.loadUnifiedContinueWatching()
         if (
             !betterfinLocalStore
                 .homeRows()
@@ -191,26 +188,7 @@ constructor(
     }
 
     private suspend fun loadNextUpItems() {
-        Timber.i("Loading next up items")
-        if (!appPreferences.getValue(appPreferences.homeNextUp)) {
-            _state.emit(_state.value.copy(nextUpSection = null))
-            return
-        }
-
-        val nextUpItems = betterfinLibraryService.filterHiddenNextUp(repository.getNextUp())
-        if (!betterfinLocalStore.homeRows().first { it.id == HomeRowCatalog.NEXT_UP }.visible) {
-            _state.emit(_state.value.copy(nextUpSection = null))
-            return
-        }
-
-        val section =
-            if (nextUpItems.isEmpty()) {
-                null
-            } else {
-                HomeItem.Section(HomeSection(uuidNextUp, uiTextNextUp, nextUpItems))
-            }
-
-        _state.emit(_state.value.copy(nextUpSection = section))
+        _state.emit(_state.value.copy(nextUpSection = null))
     }
 
     private suspend fun loadRecommended() {
@@ -292,13 +270,32 @@ constructor(
             }
             is HomeAction.OnRemoveFromContinueWatching -> {
                 viewModelScope.launch {
-                    betterfinLibraryService.hideFromContinueWatching(action.item.id)
+                    if (
+                        action.item is dev.jdtech.jellyfin.models.FindroidEpisode &&
+                            action.item.playbackPositionTicks <= 0L
+                    ) {
+                        betterfinLibraryService.hideFromNextUp(action.item)
+                    } else {
+                        betterfinLibraryService.hideFromContinueWatching(action.item.id)
+                    }
                     loadData()
                 }
             }
             is HomeAction.OnRemoveFromNextUp -> {
                 viewModelScope.launch {
                     betterfinLibraryService.hideFromNextUp(action.item)
+                    loadData()
+                }
+            }
+            is HomeAction.OnMarkPlayed -> {
+                viewModelScope.launch {
+                    repository.markAsPlayed(action.item.id)
+                    loadData()
+                }
+            }
+            is HomeAction.OnMarkUnplayed -> {
+                viewModelScope.launch {
+                    repository.markAsUnplayed(action.item.id)
                     loadData()
                 }
             }

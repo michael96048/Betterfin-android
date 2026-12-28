@@ -61,8 +61,15 @@ class DownloaderViewModel @Inject constructor(private val downloader: Downloader
                 this@DownloaderViewModel.downloadId = downloadId
                 pollDownloadProgress(downloadId)
             } else {
+                val blocked =
+                    (uiText as? dev.jdtech.jellyfin.models.UiText.StringResource)?.resId ==
+                        dev.jdtech.jellyfin.core.R.string.download_transcode_unavailable
                 _state.emit(
-                    DownloaderState(status = DownloadManager.STATUS_FAILED, errorText = uiText),
+                    DownloaderState(
+                        status = DownloadManager.STATUS_FAILED,
+                        errorText = uiText,
+                        transcodeBlocked = blocked,
+                    ),
                 )
             }
         }

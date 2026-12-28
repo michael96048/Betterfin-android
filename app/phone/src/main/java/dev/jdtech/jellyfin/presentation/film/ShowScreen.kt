@@ -336,6 +336,10 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
                                 item = season,
                                 direction = Direction.VERTICAL,
                                 onClick = { onAction(ShowAction.NavigateToItem(season)) },
+                                onMarkPlayed = { onAction(ShowAction.MarkSeasonPlayed(season.id)) },
+                                onMarkUnplayed = {
+                                    onAction(ShowAction.MarkSeasonUnplayed(season.id))
+                                },
                             )
                         }
                     }
@@ -360,7 +364,15 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
             hasHomeButton = true,
             onBackClick = { onAction(ShowAction.OnBackClick) },
             onHomeClick = { onAction(ShowAction.OnHomeClick) },
-        )
+        ) {
+            state.show?.let { show ->
+                dev.jdtech.jellyfin.presentation.film.components.ItemOverflowMenu(
+                    item = show,
+                    onMarkPlayed = { onAction(ShowAction.MarkAsPlayed) },
+                    onMarkUnplayed = { onAction(ShowAction.UnmarkAsPlayed) },
+                )
+            }
+        }
     }
 }
 
