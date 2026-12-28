@@ -20,9 +20,11 @@ import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -39,6 +41,11 @@ constructor(
 ) : ViewModel() {
     private val _state = MutableStateFlow(HomeState())
     val state = _state.asStateFlow()
+
+    private val eventsChannel = Channel<HomeEvent>()
+    val events = eventsChannel.receiveAsFlow()
+
+    private val pendingHiddenIds = mutableSetOf<UUID>()
 
     private val uuidSuggestions = UUID.fromString("31e47044-9b79-4bb0-99d0-0e477ed65420")
     private val uuidContinueWatching =
@@ -164,7 +171,9 @@ constructor(
             return
         }
 
-        val resumeItems = betterfinLibraryService.loadUnifiedContinueWatching()
+        val loaded = betterfinLibraryService.loadUnifiedContinueWatching()
+        pendingHiddenIds.removeAll { id -> loaded.none { it.id == id } }
+        val resumeItems = loaded.filter { it.id !in pendingHiddenIds }
         if (
             !betterfinLocalStore
                 .homeRows()
@@ -269,23 +278,10 @@ constructor(
                 loadData()
             }
             is HomeAction.OnRemoveFromContinueWatching -> {
-                viewModelScope.launch {
-                    if (
-                        action.item is dev.jdtech.jellyfin.models.FindroidEpisode &&
-                            action.item.playbackPositionTicks <= 0L
-                    ) {
-                        betterfinLibraryService.hideFromNextUp(action.item)
-                    } else {
-                        betterfinLibraryService.hideFromContinueWatching(action.item.id)
-                    }
-                    loadData()
-                }
+                removeFromContinueWatching(action.item)
             }
             is HomeAction.OnRemoveFromNextUp -> {
-                viewModelScope.launch {
-                    betterfinLibraryService.hideFromNextUp(action.item)
-                    loadData()
-                }
+                removeFromContinueWatching(action.item)
             }
             is HomeAction.OnMarkPlayed -> {
                 viewModelScope.launch {
@@ -300,6 +296,40 @@ constructor(
                 }
             }
             else -> Unit
+        }
+    }
+
+    private fun removeFromContinueWatching(item: dev.jdtech.jellyfin.models.FindroidItem) {
+        val previous = _state.value.resumeSection
+        pendingHiddenIds += item.id
+        previous?.let { section ->
+            val remaining = section.homeSection.items.filter { it.id != item.id }
+            _state.update {
+                it.copy(
+                    resumeSection =
+                        if (remaining.isEmpty()) {
+                            null
+                        } else {
+                            HomeItem.Section(section.homeSection.copy(items = remaining))
+                        },
+                )
+            }
+        }
+        viewModelScope.launch {
+            val removed =
+                if (
+                    item is dev.jdtech.jellyfin.models.FindroidEpisode &&
+                        item.playbackPositionTicks <= 0L
+                ) {
+                    betterfinLibraryService.hideFromNextUp(item)
+                } else {
+                    betterfinLibraryService.hideFromContinueWatching(item.id)
+                }
+            if (!removed) {
+                pendingHiddenIds -= item.id
+                _state.update { it.copy(resumeSection = previous) }
+                eventsChannel.send(HomeEvent.RemoveFromContinueWatchingFailed)
+            }
         }
     }
 }

@@ -93,61 +93,65 @@ constructor(
                 .sortedByDescending { SearchResultFilter.score(query, it.name, it.originalTitle) }
         }
 
-    suspend fun hideFromContinueWatching(itemId: UUID) {
+    suspend fun hideFromContinueWatching(itemId: UUID): Boolean =
         withContext(Dispatchers.IO) {
-            runCatching {
+            val userId = jellyfinApi.userId ?: return@withContext false
+            val updated = runCatching {
                 jellyfinApi.userDataApi.updateItemUserData(
                     itemId = itemId,
-                    userId = jellyfinApi.userId,
+                    userId = userId,
                     data = UpdateUserItemDataDto(playbackPositionTicks = 0, played = false),
                 )
             }
-                .recoverCatching {
-                    jellyfinApi.userDataApi.updateItemUserData(
-                        itemId = itemId,
-                        userId = jellyfinApi.userId,
-                        data = UpdateUserItemDataDto(playbackPositionTicks = 0, played = false),
-                    )
-                }
-            jellyfinApi.userId?.let { userId ->
+                .isSuccess
+            if (updated) {
                 database.setPlaybackPositionTicks(itemId, userId, 0)
                 database.setPlayed(userId, itemId, false)
             }
+            updated
         }
-    }
 
-    suspend fun hideFromNextUp(item: FindroidItem) {
-        hideFromContinueWatching(item.id)
+    suspend fun hideFromNextUp(item: FindroidItem): Boolean {
+        val hiddenFromServer = hideFromContinueWatching(item.id)
         val seriesId =
             when (item) {
                 is FindroidEpisode -> item.seriesId
                 is FindroidShow -> item.id
                 else -> null
-            } ?: return
-        val hidden = hiddenNextUpSeriesIds().toMutableList()
-        if (hidden.none { it.equals(seriesId.toString(), ignoreCase = true) }) {
-            hidden += seriesId.toString()
+            }
+        if (seriesId != null) {
+            val hidden = hiddenNextUpSeriesIds().toMutableList()
+            if (hidden.none { it.equals(seriesId.toString(), ignoreCase = true) }) {
+                hidden += seriesId.toString()
+            }
+            writeIds(
+                BetterfinConstants.HIDDEN_NEXT_UP_PREFS_ID,
+                BetterfinConstants.HIDDEN_NEXT_UP_PREF_KEY,
+                hidden,
+            )
         }
-        writeIds(
-            BetterfinConstants.HIDDEN_NEXT_UP_PREFS_ID,
-            BetterfinConstants.HIDDEN_NEXT_UP_PREF_KEY,
-            hidden,
-        )
+        return hiddenFromServer || seriesId != null
     }
 
     suspend fun loadUnifiedContinueWatching(): List<FindroidItem> {
         val resume = repository.getResumeItems()
         val nextUp = filterHiddenNextUp(repository.getNextUp())
-        val filledNextUp = nextUp.map { episode ->
-            if (episode.lastPlayedEpochMs > 0L) {
-                episode
-            } else {
-                val seriesPlayed = runCatching {
-                    repository.getShow(episode.seriesId).lastPlayedEpochMs
+        val filledNextUp = coroutineScope {
+            nextUp
+                .map { episode ->
+                    async {
+                        if (episode.lastPlayedEpochMs > 0L) {
+                            episode
+                        } else {
+                            val seriesPlayed = runCatching {
+                                repository.getShow(episode.seriesId).lastPlayedEpochMs
+                            }
+                                .getOrDefault(0L)
+                            episode.copy(lastPlayedEpochMs = seriesPlayed)
+                        }
+                    }
                 }
-                    .getOrDefault(0L)
-                episode.copy(lastPlayedEpochMs = seriesPlayed)
-            }
+                .awaitAll()
         }
         return dev.jdtech.jellyfin.betterfin.home.UnifiedContinueWatching.merge(
             resume,

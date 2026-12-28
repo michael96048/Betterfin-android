@@ -79,19 +79,6 @@ fun ItemCard(
                     if (item.isDownloaded()) DownloadedBadge()
                     if (item.played) PlayedBadge()
                     item.unplayedItemCount?.takeIf { it > 0 }?.let { ItemCountBadge(it) }
-                    if (
-                        showOverflow &&
-                            (onMarkPlayed != null ||
-                                onMarkUnplayed != null ||
-                                onOverflowRemove != null)
-                    ) {
-                        ItemOverflowMenu(
-                            item = item,
-                            onMarkPlayed = onMarkPlayed,
-                            onMarkUnplayed = onMarkUnplayed,
-                            onRemoveFromContinueWatching = onOverflowRemove,
-                        )
-                    }
                 }
                 if (direction == Direction.HORIZONTAL) {
                     ProgressBar(
@@ -101,6 +88,24 @@ fun ItemCard(
                             Modifier.align(Alignment.BottomStart)
                                 .padding(MaterialTheme.spacings.small),
                     )
+                }
+                if (
+                    showOverflow &&
+                        (onMarkPlayed != null || onMarkUnplayed != null || onOverflowRemove != null)
+                ) {
+                    Box(
+                        modifier =
+                            Modifier.align(Alignment.BottomEnd)
+                                .padding(MaterialTheme.spacings.extraSmall),
+                    ) {
+                        ItemOverflowMenu(
+                            item = item,
+                            onMarkPlayed = onMarkPlayed,
+                            onMarkUnplayed = onMarkUnplayed,
+                            onRemoveFromContinueWatching = onOverflowRemove,
+                            large = true,
+                        )
+                    }
                 }
             }
         }

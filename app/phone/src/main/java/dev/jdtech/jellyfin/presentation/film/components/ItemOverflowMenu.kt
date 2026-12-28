@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.presentation.film.components
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -13,8 +14,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.core.R
 import dev.jdtech.jellyfin.models.FindroidItem
 
@@ -24,14 +27,18 @@ fun ItemOverflowMenu(
     onMarkPlayed: (() -> Unit)? = null,
     onMarkUnplayed: (() -> Unit)? = null,
     onRemoveFromContinueWatching: (() -> Unit)? = null,
+    large: Boolean = false,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
+    val buttonSize = if (large) 72.dp else 48.dp
+    val iconSize = if (large) 36.dp else 24.dp
     Box {
-        IconButton(onClick = { menuOpen = true }) {
+        IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(buttonSize)) {
             Icon(
                 painter = painterResource(R.drawable.ic_more_vert),
                 contentDescription = stringResource(R.string.more_options),
+                modifier = Modifier.size(iconSize),
             )
         }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -44,7 +51,7 @@ fun ItemOverflowMenu(
                     },
                 )
             }
-            if (!item.played && onMarkPlayed != null) {
+            if (onMarkPlayed != null) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.mark_as_played)) },
                     onClick = {
@@ -53,7 +60,7 @@ fun ItemOverflowMenu(
                     },
                 )
             }
-            if (item.played && onMarkUnplayed != null) {
+            if (onMarkUnplayed != null) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.unmark_as_played)) },
                     onClick = {
@@ -61,43 +68,6 @@ fun ItemOverflowMenu(
                         onMarkUnplayed()
                     },
                 )
-            }
-            if (!item.played && onMarkUnplayed != null && onMarkPlayed == null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.unmark_as_played)) },
-                    onClick = {
-                        menuOpen = false
-                        onMarkUnplayed()
-                    },
-                )
-            }
-            if (item.played && onMarkPlayed != null && onMarkUnplayed == null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.mark_as_played)) },
-                    onClick = {
-                        menuOpen = false
-                        onMarkPlayed()
-                    },
-                )
-            }
-            if (onMarkPlayed != null && onMarkUnplayed != null) {
-                if (item.played) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.mark_as_played)) },
-                        onClick = {
-                            menuOpen = false
-                            onMarkPlayed()
-                        },
-                    )
-                } else {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.unmark_as_played)) },
-                        onClick = {
-                            menuOpen = false
-                            onMarkUnplayed()
-                        },
-                    )
-                }
             }
         }
     }

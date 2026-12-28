@@ -61,10 +61,16 @@ fun EpisodeCard(
             ) {
                 if (episode.isDownloaded()) DownloadedBadge()
                 if (episode.played) PlayedBadge()
+            }
+            Box(
+                modifier =
+                    Modifier.align(Alignment.BottomEnd).padding(MaterialTheme.spacings.extraSmall),
+            ) {
                 ItemOverflowMenu(
                     item = episode,
                     onMarkPlayed = onMarkPlayed,
                     onMarkUnplayed = onMarkUnplayed,
+                    large = true,
                 )
             }
         }
