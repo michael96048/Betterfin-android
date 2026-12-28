@@ -174,5 +174,7 @@
     <string name="genre_anime">Anime</string>
     <string name="genre_animation">Animation</string>
     <string name="betterfin_credits">Betterfin is a GPL-3.0 fork of Findroid. Original Findroid copyright remains with Jarne Demeulemeester and Findroid contributors.</string>
+    <string name="audio_icon_attribution">Audio icon created by Iconpro86 - Flaticon</string>
+    <string name="audio_icon_attribution_url">https://www.flaticon.com/free-icon/audio_11169309</string>
     <string name="version_display">v%1$s</string>
 </resources>

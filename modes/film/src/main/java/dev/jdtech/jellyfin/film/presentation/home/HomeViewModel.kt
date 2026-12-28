@@ -59,22 +59,20 @@ constructor(
     private var forceRecommendedRefresh = false
 
     init {
-        hydrateSnapshots()
+        runCatching { hydrateSnapshots() }
+            .onFailure { Timber.e(it, "Failed to hydrate home snapshots") }
+        viewModelScope.launch(Dispatchers.Default) {
+            appPreferences.getValue(appPreferences.currentServer)?.let { serverId ->
+                loadServerName(serverId)
+            }
+        }
     }
-
-    private val uuidSuggestions = UUID.fromString("31e47044-9b79-4bb0-99d0-0e477ed65420")
-    private val uuidContinueWatching =
-        UUID(4937169328197226115, -4704919157662094443) // 44845958-8326-4e83-beb4-c4f42e9eeb95
-    private val uuidNextUp =
-        UUID(1783371395749072194, -6164625418200444295) // 18bfced5-f237-4d42-aa72-d9d7fed19279
-
-    private val uiTextContinueWatching = UiText.StringResource(FilmR.string.continue_watching)
-    private val uiTextNextUp = UiText.StringResource(FilmR.string.next_up)
 
     fun loadData(forceRecommended: Boolean = false) {
         Timber.i("Loading data")
         forceRecommendedRefresh = forceRecommended
-        hydrateSnapshots()
+        runCatching { hydrateSnapshots() }
+            .onFailure { Timber.e(it, "Failed to hydrate home snapshots") }
         loadJob?.cancel()
         recommendedJob?.cancel()
         loadJob =
@@ -90,7 +88,8 @@ constructor(
                         it.copy(rowOrder = rows.filter { row -> row.visible }.map { row -> row.id })
                     }
 
-                    hydrateSnapshots()
+                    runCatching { hydrateSnapshots() }
+                        .onFailure { Timber.e(it, "Failed to hydrate home snapshots") }
 
                     recommendedJob =
                         viewModelScope.launch(Dispatchers.Default) {
@@ -149,34 +148,27 @@ constructor(
 
     private fun hydrateSnapshots() {
         val cacheKey = recommendedCacheKey() ?: return
-        val pending = betterfinLocalStore.pendingWatchedIds()
-        val continueItems =
-            HomeRowSnapshot.decode(
+        val hydrated =
+            HomeSnapshotHydration.apply(
+                state = _state.value,
+                continueJson =
                     betterfinLocalStore.continueWatchingSnapshot(cacheKey.first, cacheKey.second),
-                )
-                .filter { it.id !in pendingHiddenIds && it.id.toString().lowercase() !in pending }
-        if (continueItems.isNotEmpty() && _state.value.resumeSection == null) {
-            lastResumeIds = continueItems.map { it.id.toString().lowercase() }.toSet()
-            _state.update {
-                it.copy(
-                    resumeSection =
-                        HomeItem.Section(
-                            HomeSection(
-                                uuidContinueWatching,
-                                uiTextContinueWatching,
-                                continueItems,
-                            ),
-                        ),
-                )
-            }
-        }
-        val recommendedItems =
-            HomeRowSnapshot.decode(
+                recommendedJson =
                     betterfinLocalStore.recommendedSnapshot(cacheKey.first, cacheKey.second),
-                )
-                .filter { !it.played && it.id.toString().lowercase() !in pending }
-        if (recommendedItems.isNotEmpty() && _state.value.recommendedSection == null) {
-            _state.update { it.copy(recommendedSection = recommendedSection(recommendedItems)) }
+                pendingHiddenIds = pendingHiddenIds,
+                pendingWatchedIds = betterfinLocalStore.pendingWatchedIds(),
+            )
+        lastResumeIds =
+            hydrated.resumeSection
+                ?.homeSection
+                ?.items
+                ?.map { it.id.toString().lowercase() }
+                ?.toSet() ?: lastResumeIds
+        _state.update {
+            it.copy(
+                resumeSection = hydrated.resumeSection ?: it.resumeSection,
+                recommendedSection = hydrated.recommendedSection ?: it.recommendedSection,
+            )
         }
     }
 
@@ -201,6 +193,10 @@ constructor(
         if (server != null) {
             _state.update { it.copy(server = server) }
         }
+        val user = database.getServerCurrentUser(serverId)
+        if (user != null) {
+            _state.update { it.copy(userName = user.name, userId = user.id) }
+        }
     }
 
     private suspend fun loadSuggestions() {
@@ -216,7 +212,7 @@ constructor(
             if (items.isEmpty()) {
                 null
             } else {
-                HomeItem.Suggestions(id = uuidSuggestions, items = items)
+                HomeItem.Suggestions(id = UUID_SUGGESTIONS, items = items)
             }
 
         _state.update { it.copy(suggestionsSection = section) }
@@ -252,7 +248,7 @@ constructor(
                 null
             } else {
                 HomeItem.Section(
-                    HomeSection(uuidContinueWatching, uiTextContinueWatching, resumeItems),
+                    HomeSection(UUID_CONTINUE_WATCHING, UI_TEXT_CONTINUE_WATCHING, resumeItems),
                 )
             }
 
@@ -318,14 +314,21 @@ constructor(
     }
 
     private fun recommendedSection(items: List<FindroidItem>): HomeItem.Section? {
-        if (items.isEmpty()) return null
-        return HomeItem.Section(
-            HomeSection(
-                UUID.fromString("7c2d1a90-4b11-4f0a-9d3e-2f6a8c1b0e55"),
-                UiText.StringResource(FilmR.string.recommended_for_you),
-                items,
-            ),
-        )
+        return HomeSnapshotHydration.recommendedSection(items)
+    }
+
+    companion object {
+        internal val UUID_SUGGESTIONS = UUID.fromString("31e47044-9b79-4bb0-99d0-0e477ed65420")
+        internal val UUID_CONTINUE_WATCHING =
+            UUID(4937169328197226115, -4704919157662094443) // 44845958-8326-4e83-beb4-c4f42e9eeb95
+        internal val UUID_NEXT_UP =
+            UUID(1783371395749072194, -6164625418200444295) // 18bfced5-f237-4d42-aa72-d9d7fed19279
+        internal val UUID_RECOMMENDED = UUID.fromString("7c2d1a90-4b11-4f0a-9d3e-2f6a8c1b0e55")
+
+        internal val UI_TEXT_CONTINUE_WATCHING =
+            UiText.StringResource(FilmR.string.continue_watching)
+        internal val UI_TEXT_NEXT_UP = UiText.StringResource(FilmR.string.next_up)
+        internal val UI_TEXT_RECOMMENDED = UiText.StringResource(FilmR.string.recommended_for_you)
     }
 
     private fun recommendedCacheKey(): Pair<String, String>? {

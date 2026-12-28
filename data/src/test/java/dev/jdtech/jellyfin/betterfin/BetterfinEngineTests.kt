@@ -4,6 +4,7 @@ import dev.jdtech.jellyfin.betterfin.download.DownloadQuality
 import dev.jdtech.jellyfin.betterfin.errors.ErrorReportSanitizer
 import dev.jdtech.jellyfin.betterfin.genre.GenreFilter
 import dev.jdtech.jellyfin.betterfin.player.AudioTrackBadge
+import dev.jdtech.jellyfin.betterfin.profile.UserInitials
 import dev.jdtech.jellyfin.betterfin.quality.AutoQualityEngine
 import dev.jdtech.jellyfin.betterfin.quality.LowQualityDetector
 import dev.jdtech.jellyfin.betterfin.search.SearchMatcher
@@ -125,5 +126,14 @@ class BetterfinEngineTests {
         assertFalse(sanitized.contains("https://"))
         assertFalse(sanitized.contains("192.168.1.9"))
         assertTrue(sanitized.contains("[redacted-url]"))
+    }
+
+    @Test
+    fun userInitialsFollowNameRules() {
+        assertEquals("MG", UserInitials.from("Michael Garner"))
+        assertEquals("BT", UserInitials.from("BetterfinTest"))
+        assertEquals("MI", UserInitials.from("Michael"))
+        assertEquals("?", UserInitials.from(" "))
+        assertEquals("?", UserInitials.from(null))
     }
 }

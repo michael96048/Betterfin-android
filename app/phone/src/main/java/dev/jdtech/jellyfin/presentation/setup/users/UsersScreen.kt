@@ -137,6 +137,7 @@ private fun UsersScreenLayout(
                     items(state.users) { user ->
                         UserItem(
                             name = user.name,
+                            userId = user.id,
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
                                 if (pinStore?.hasPin(user.id.toString()) == true) {

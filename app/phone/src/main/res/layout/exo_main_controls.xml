@@ -104,10 +104,12 @@
                 android:layout_width="16dp"
                 android:layout_height="0dp" />
 
-            <FrameLayout
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_gravity="end">
+                android:layout_gravity="end"
+                android:gravity="bottom"
+                android:orientation="horizontal">
 
                 <ImageButton
                     android:id="@+id/btn_audio_track"
@@ -115,7 +117,10 @@
                     android:layout_height="wrap_content"
                     android:background="@drawable/transparent_circle_background"
                     android:contentDescription="@string/select_audio_track"
-                    android:padding="16dp"
+                    android:paddingStart="16dp"
+                    android:paddingTop="16dp"
+                    android:paddingEnd="4dp"
+                    android:paddingBottom="16dp"
                     android:src="@drawable/ic_speaker_waves"
                     app:tint="@android:color/white" />
 
@@ -123,16 +128,21 @@
                     android:id="@+id/audio_track_badge"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="bottom|end"
+                    android:layout_gravity="bottom"
+                    android:layout_marginEnd="8dp"
+                    android:layout_marginBottom="16dp"
                     android:background="@drawable/circle_background"
                     android:backgroundTint="#CC000000"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
                     android:paddingStart="4dp"
                     android:paddingEnd="4dp"
+                    android:paddingBottom="0dp"
                     android:text="1"
                     android:textColor="@android:color/white"
                     android:textSize="10sp"
                     android:textStyle="bold" />
-            </FrameLayout>
+            </LinearLayout>
 
             <Space
                 android:layout_width="16dp"

@@ -240,6 +240,8 @@ private fun HomeScreenLayout(state: HomeState, onAction: (HomeAction) -> Unit) {
         onSearchClick = { onAction(HomeAction.OnSearchClick) },
         onUserClick = { onAction(HomeAction.OnSettingsClick) },
         modifier = Modifier.padding(start = paddingStart, top = paddingTop, end = paddingEnd),
+        userName = state.userName,
+        userId = state.userId,
     )
 
     pendingRemove?.let { (item, nextUp) ->

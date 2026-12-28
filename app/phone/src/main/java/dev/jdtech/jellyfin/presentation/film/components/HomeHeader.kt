@@ -30,9 +30,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.core.R as CoreR
+import dev.jdtech.jellyfin.presentation.components.UserAvatar
+import dev.jdtech.jellyfin.presentation.components.rememberUserPrimaryImageUrl
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.presentation.utils.LocalOfflineMode
+import java.util.UUID
 
 @Composable
 fun HomeHeader(
@@ -45,6 +48,8 @@ fun HomeHeader(
     onSearchClick: () -> Unit,
     onUserClick: () -> Unit,
     modifier: Modifier = Modifier,
+    userName: String = "",
+    userId: UUID? = null,
 ) {
     val isOfflineMode = LocalOfflineMode.current
 
@@ -153,14 +158,11 @@ fun HomeHeader(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        painter = painterResource(CoreR.drawable.ic_user),
-                        contentDescription = null,
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    UserAvatar(
+                        name = userName,
+                        imageUrl = rememberUserPrimaryImageUrl(userId),
+                        size = 40.dp,
                     )
                 }
             }

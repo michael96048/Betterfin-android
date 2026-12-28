@@ -2,7 +2,7 @@
 
 Betterfin is an independent Android app for phones and tablets. Point it at a Jellyfin server you host, browse movies and TV, and play them with Betterfin’s watch-state, search, playlist, and home-screen tools.
 
-Current version: **v0.1.0-beta.12**
+Current version: **v0.1.0-beta.13**
 
 The application id is `com.betterfin.android`, so Betterfin installs alongside other clients on the same device.
 
@@ -53,3 +53,5 @@ Betterfin is a GPL-3.0 fork of [Findroid](https://github.com/jarnedemeulemeester
 Findroid is Copyright (C) Jarne Demeulemeester and Findroid contributors.
 
 Betterfin is an independent, unofficial third-party app. It is not affiliated with, endorsed by, or sponsored by the Jellyfin project or the Findroid project. Jellyfin is used only to describe server compatibility. Each user connects to a media server they configure at runtime. This repository does not ship a server URL, credentials, or personal library data.
+
+Audio icon created by Iconpro86 - Flaticon: [https://www.flaticon.com/free-icon/audio_11169309](https://www.flaticon.com/free-icon/audio_11169309)
