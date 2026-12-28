@@ -3,6 +3,9 @@ package dev.jdtech.jellyfin.film.presentation.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.jdtech.jellyfin.betterfin.BetterfinLibraryService
+import dev.jdtech.jellyfin.betterfin.home.HomeRowCatalog
+import dev.jdtech.jellyfin.betterfin.prefs.BetterfinLocalStore
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.film.R as FilmR
 import dev.jdtech.jellyfin.models.CollectionType
@@ -28,6 +31,8 @@ constructor(
     val repository: JellyfinRepository,
     val appPreferences: AppPreferences,
     val database: ServerDatabaseDao,
+    private val betterfinLibraryService: BetterfinLibraryService,
+    private val betterfinLocalStore: BetterfinLocalStore,
 ) : ViewModel() {
     private val _state = MutableStateFlow(HomeState())
     val state = _state.asStateFlow()
@@ -50,9 +55,15 @@ constructor(
                     loadServerName(serverId)
                 }
 
+                val rows = betterfinLocalStore.homeRows()
+                _state.update {
+                    it.copy(rowOrder = rows.filter { row -> row.visible }.map { row -> row.id })
+                }
                 loadSection { loadSuggestions() }
+                loadSection { loadRecommended() }
                 loadSection { loadResumeItems() }
                 loadSection { loadNextUpItems() }
+                loadSection { loadPinnedPlaylists() }
                 loadSection { loadViews() }
             } catch (e: Exception) {
                 _state.emit(_state.value.copy(error = e))
@@ -103,6 +114,15 @@ constructor(
         }
 
         val resumeItems = repository.getResumeItems()
+        if (
+            !betterfinLocalStore
+                .homeRows()
+                .first { it.id == HomeRowCatalog.CONTINUE_WATCHING }
+                .visible
+        ) {
+            _state.emit(_state.value.copy(resumeSection = null))
+            return
+        }
 
         val section =
             if (resumeItems.isEmpty()) {
@@ -123,7 +143,11 @@ constructor(
             return
         }
 
-        val nextUpItems = repository.getNextUp()
+        val nextUpItems = betterfinLibraryService.filterHiddenNextUp(repository.getNextUp())
+        if (!betterfinLocalStore.homeRows().first { it.id == HomeRowCatalog.NEXT_UP }.visible) {
+            _state.emit(_state.value.copy(nextUpSection = null))
+            return
+        }
 
         val section =
             if (nextUpItems.isEmpty()) {
@@ -133,6 +157,57 @@ constructor(
             }
 
         _state.emit(_state.value.copy(nextUpSection = section))
+    }
+
+    private suspend fun loadRecommended() {
+        if (!appPreferences.getValue(appPreferences.homeRecommended)) {
+            _state.emit(_state.value.copy(recommendedSection = null))
+            return
+        }
+        if (!betterfinLocalStore.homeRows().first { it.id == HomeRowCatalog.RECOMMENDED }.visible) {
+            _state.emit(_state.value.copy(recommendedSection = null))
+            return
+        }
+        val items = betterfinLibraryService.loadRecommendations().map { it.item }
+        val section =
+            if (items.isEmpty()) {
+                null
+            } else {
+                HomeItem.Section(
+                    HomeSection(
+                        UUID.fromString("7c2d1a90-4b11-4f0a-9d3e-2f6a8c1b0e55"),
+                        UiText.StringResource(FilmR.string.recommended_for_you),
+                        items,
+                    ),
+                )
+            }
+        _state.emit(_state.value.copy(recommendedSection = section))
+    }
+
+    private suspend fun loadPinnedPlaylists() {
+        if (
+            !betterfinLocalStore
+                .homeRows()
+                .first { it.id == HomeRowCatalog.PINNED_PLAYLISTS }
+                .visible
+        ) {
+            _state.emit(_state.value.copy(pinnedSection = null))
+            return
+        }
+        val items = betterfinLibraryService.loadPinnedPlaylistShows()
+        val section =
+            if (items.isEmpty()) {
+                null
+            } else {
+                HomeItem.Section(
+                    HomeSection(
+                        UUID.fromString("0b7e4c21-9a55-4d18-8f02-6c1d9a7b3e44"),
+                        UiText.StringResource(FilmR.string.pinned_playlists),
+                        items,
+                    ),
+                )
+            }
+        _state.emit(_state.value.copy(pinnedSection = section))
     }
 
     private suspend fun loadViews() {
@@ -160,6 +235,18 @@ constructor(
         when (action) {
             is HomeAction.OnRetryClick -> {
                 loadData()
+            }
+            is HomeAction.OnRemoveFromContinueWatching -> {
+                viewModelScope.launch {
+                    betterfinLibraryService.hideFromContinueWatching(action.item.id)
+                    loadData()
+                }
+            }
+            is HomeAction.OnRemoveFromNextUp -> {
+                viewModelScope.launch {
+                    betterfinLibraryService.hideFromNextUp(action.item)
+                    loadData()
+                }
             }
             else -> Unit
         }

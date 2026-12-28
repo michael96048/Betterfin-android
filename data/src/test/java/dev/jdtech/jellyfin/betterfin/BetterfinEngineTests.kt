@@ -1,0 +1,99 @@
+package dev.jdtech.jellyfin.betterfin
+
+import dev.jdtech.jellyfin.betterfin.genre.GenreFilter
+import dev.jdtech.jellyfin.betterfin.quality.AutoQualityEngine
+import dev.jdtech.jellyfin.betterfin.quality.LowQualityDetector
+import dev.jdtech.jellyfin.betterfin.search.SearchMatcher
+import dev.jdtech.jellyfin.betterfin.showshuffle.ShowShuffleEngine
+import dev.jdtech.jellyfin.betterfin.showshuffle.ShuffleEpisode
+import dev.jdtech.jellyfin.betterfin.trial.UnlockCode
+import dev.jdtech.jellyfin.betterfin.watch.WatchEpisode
+import dev.jdtech.jellyfin.betterfin.watch.WatchStateEngine
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BetterfinEngineTests {
+    @Test
+    fun searchIgnoresApostrophes() {
+        assertTrue(SearchMatcher.searchTitleMatches("bobs burgers", "Bob's Burgers"))
+        assertEquals("bob burgers", SearchMatcher.normalizeSearchText("Bob's Burgers"))
+    }
+
+    @Test
+    fun searchToleratesMinorMisspellings() {
+        assertTrue(SearchMatcher.searchTitleMatches("bob burger", "Bob's Burgers"))
+        assertFalse(SearchMatcher.searchTitleMatches("planet earth", "Bob's Burgers"))
+    }
+
+    @Test
+    fun jumpPromptDetectsOutOfOrderEpisodes() {
+        val episodes =
+            listOf(
+                WatchEpisode("a", 1, 1, played = true, playbackPositionTicks = 0),
+                WatchEpisode("b", 1, 2, played = false, playbackPositionTicks = 100),
+                WatchEpisode("c", 1, 3, played = false, playbackPositionTicks = 0),
+                WatchEpisode("d", 1, 4, played = false, playbackPositionTicks = 0),
+            )
+        val jump = WatchStateEngine.detectEpisodeJump(episodes, "d")
+        assertTrue(jump.shouldPrompt)
+        assertEquals("forward", jump.direction)
+    }
+
+    @Test
+    fun shuffleSkipsSpecialsAndKeepsEqualShowOddsInputs() {
+        val episodes =
+            listOf(
+                ShuffleEpisode("s0", "show", 0, 0),
+                ShuffleEpisode("e1", "show", 1, 0),
+            )
+        val eligible = ShowShuffleEngine.eligibleEpisodesForShow(episodes, nowEpochSeconds = 1_000)
+        assertEquals(listOf("e1"), eligible.map { it.id })
+    }
+
+    @Test
+    fun autoQualityStepsDownTheLadder() {
+        assertEquals(10_000_000, AutoQualityEngine.nextAutoQualityBitrate(20_000_000))
+        assertTrue(
+            AutoQualityEngine.shouldStepDownForBuffering(
+                playbackStarted = true,
+                bufferSeconds = 6,
+                stallsInWindow = 0,
+                streamBitrate = 10_000_000,
+                reloading = false,
+            ),
+        )
+    }
+
+    @Test
+    fun camTokensAreDetected() {
+        assertTrue(LowQualityDetector.containsLowQualityToken("Movie.HDCAM.mkv"))
+        assertFalse(LowQualityDetector.containsLowQualityToken("Movie.BluRay.mkv"))
+    }
+
+    @Test
+    fun animeIsDistinctFromAnimation() {
+        assertTrue(GenreFilter.isAnime(listOf("Anime"), emptyList()))
+        assertFalse(
+            GenreFilter.matchesSelectedGenre(
+                selectedGenre = "Animation",
+                genres = listOf("Animation", "Anime"),
+                tags = emptyList(),
+            ),
+        )
+        assertTrue(
+            GenreFilter.matchesSelectedGenre(
+                selectedGenre = "Anime",
+                genres = listOf("Animation"),
+                tags = listOf("anime"),
+            ),
+        )
+    }
+
+    @Test
+    fun unlockCodesMustMatchFriendsAndFamilyFormat() {
+        assertTrue(UnlockCode.isWellFormed("BF-ABCD-1234"))
+        assertFalse(UnlockCode.isWellFormed("bad-code"))
+    }
+}

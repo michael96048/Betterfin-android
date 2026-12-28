@@ -48,6 +48,7 @@ import dev.jdtech.jellyfin.film.presentation.show.ShowState
 import dev.jdtech.jellyfin.film.presentation.show.ShowViewModel
 import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.presentation.film.components.ActorsRow
+import dev.jdtech.jellyfin.presentation.film.components.BetterfinDetailsExtras
 import dev.jdtech.jellyfin.presentation.film.components.Direction
 import dev.jdtech.jellyfin.presentation.film.components.InfoText
 import dev.jdtech.jellyfin.presentation.film.components.ItemButtonsBar
@@ -212,6 +213,23 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
                     )
                     Spacer(Modifier.height(MaterialTheme.spacings.small))
                     OverviewText(text = show.overview, maxCollapsedLines = 3)
+                    Spacer(Modifier.height(MaterialTheme.spacings.medium))
+                    BetterfinDetailsExtras(
+                        show = show,
+                        onPlayTrailer = { uri -> onAction(ShowAction.PlayTrailer(uri)) },
+                    )
+                    Spacer(Modifier.height(MaterialTheme.spacings.small))
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = { onAction(ShowAction.ResetForRewatch) },
+                    ) {
+                        Text(stringResource(CoreR.string.reset_series_rewatch))
+                    }
+                    Spacer(Modifier.height(MaterialTheme.spacings.small))
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = { onAction(ShowAction.RemoveFromNextUp) },
+                    ) {
+                        Text(stringResource(CoreR.string.remove_from_next_up))
+                    }
                     Spacer(Modifier.height(MaterialTheme.spacings.medium))
                     InfoText(
                         genres = show.genres,

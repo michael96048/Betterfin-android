@@ -820,6 +820,42 @@ class SettingsViewModel @Inject constructor(private val appPreferences: AppPrefe
                 PreferenceGroup(
                     preferences =
                         listOf(
+                            PreferenceSwitch(
+                                nameStringResource = R.string.auto_quality,
+                                descriptionStringRes = R.string.auto_quality_summary,
+                                backendPreference = appPreferences.autoQuality,
+                            ),
+                            PreferenceSwitch(
+                                nameStringResource = R.string.who_watching,
+                                backendPreference = appPreferences.whoWatching,
+                            ),
+                            PreferenceCategory(
+                                nameStringResource = R.string.customize_home_rows,
+                                iconDrawableId = R.drawable.ic_layout_dashboard,
+                                onClick = {
+                                    viewModelScope.launch {
+                                        eventsChannel.send(SettingsEvent.NavigateToHomeRows)
+                                    }
+                                },
+                            ),
+                            PreferenceCategory(
+                                nameStringResource = R.string.playlists,
+                                iconDrawableId = R.drawable.ic_info,
+                                onClick = {
+                                    viewModelScope.launch {
+                                        eventsChannel.send(SettingsEvent.NavigateToPlaylists)
+                                    }
+                                },
+                            ),
+                            PreferenceCategory(
+                                nameStringResource = R.string.feedback,
+                                iconDrawableId = R.drawable.ic_info,
+                                onClick = {
+                                    viewModelScope.launch {
+                                        eventsChannel.send(SettingsEvent.NavigateToFeedback)
+                                    }
+                                },
+                            ),
                             PreferenceCategory(
                                 nameStringResource = R.string.about,
                                 iconDrawableId = R.drawable.ic_info,

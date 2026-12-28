@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.film.presentation.search
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.jdtech.jellyfin.betterfin.BetterfinLibraryService
 import dev.jdtech.jellyfin.repository.JellyfinRepository
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -13,8 +14,12 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 
 @HiltViewModel
-class SearchViewModel @Inject constructor(private val repository: JellyfinRepository) :
-    ViewModel() {
+class SearchViewModel
+@Inject
+constructor(
+    private val repository: JellyfinRepository,
+    private val betterfinLibraryService: BetterfinLibraryService,
+) : ViewModel() {
     private val _state = MutableStateFlow(SearchState())
     val state = _state.asStateFlow()
 
@@ -30,7 +35,15 @@ class SearchViewModel @Inject constructor(private val repository: JellyfinReposi
                 }
 
                 _state.emit(_state.value.copy(loading = true))
-                val items = repository.getSearchItems(query)
+                val items =
+                    try {
+                        betterfinLibraryService.searchMoviesAndShows(query)
+                    } catch (_: Exception) {
+                        repository.getSearchItems(query).filter {
+                            it is dev.jdtech.jellyfin.models.FindroidMovie ||
+                                it is dev.jdtech.jellyfin.models.FindroidShow
+                        }
+                    }
 
                 _state.emit(SearchState(items = items, loading = false))
             } catch (_: CancellationException) {} catch (e: Exception) {

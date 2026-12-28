@@ -29,6 +29,9 @@ data class FindroidShow(
     val productionYear: Int?,
     val endDate: DateTime?,
     val trailer: String?,
+    val criticRating: Float? = null,
+    val tags: List<String> = emptyList(),
+    val providerIds: Map<String, String> = emptyMap(),
     override val images: FindroidImages,
     override val chapters: List<FindroidChapter> = emptyList(),
 ) : FindroidItem
@@ -55,6 +58,9 @@ fun BaseItemDto.toFindroidShow(jellyfinRepository: JellyfinRepository): Findroid
         productionYear = productionYear,
         endDate = endDate,
         trailer = remoteTrailers?.getOrNull(0)?.url,
+        criticRating = criticRating,
+        tags = tags ?: emptyList(),
+        providerIds = providerIds?.mapValues { it.value.orEmpty() } ?: emptyMap(),
         images = toFindroidImages(jellyfinRepository),
     )
 }

@@ -67,6 +67,9 @@ fun SettingsSubScreen(
             is SettingsEvent.NavigateToUsers -> navigateToUsers()
             is SettingsEvent.NavigateToServers -> navigateToServers()
             is SettingsEvent.NavigateToAbout -> Unit
+            is SettingsEvent.NavigateToFeedback -> Unit
+            is SettingsEvent.NavigateToHomeRows -> Unit
+            is SettingsEvent.NavigateToPlaylists -> Unit
             is SettingsEvent.UpdateTheme -> Unit
             is SettingsEvent.LaunchIntent -> {
                 try {

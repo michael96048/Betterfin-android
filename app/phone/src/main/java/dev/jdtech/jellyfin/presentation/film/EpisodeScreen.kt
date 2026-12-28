@@ -106,6 +106,10 @@ fun EpisodeScreen(
         onAction = { action ->
             when (action) {
                 is EpisodeAction.Play -> {
+                    if (state.jumpPrompt) {
+                        // The layout shows the jump prompt; Play still starts after the user
+                        // decides.
+                    }
                     val intent = Intent(context, PlayerActivity::class.java)
                     intent.putExtra("itemId", episodeId.toString())
                     intent.putExtra("itemKind", BaseItemKind.EPISODE.serialName)
@@ -255,6 +259,12 @@ private fun EpisodeScreenLayout(
                         Spacer(Modifier.height(MaterialTheme.spacings.medium))
                     }
                     OverviewText(text = episode.overview)
+                    Spacer(Modifier.height(MaterialTheme.spacings.small))
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = { onAction(EpisodeAction.RemoveFromContinueWatching) },
+                    ) {
+                        Text(stringResource(CoreR.string.remove_from_continue_watching))
+                    }
                     Spacer(Modifier.height(MaterialTheme.spacings.medium))
                 }
                 if (state.actors.isNotEmpty()) {
@@ -269,6 +279,28 @@ private fun EpisodeScreenLayout(
                 Spacer(Modifier.height(paddingBottom))
             }
         } ?: run { CircularProgressIndicator(modifier = Modifier.align(Alignment.Center)) }
+
+        if (state.jumpPrompt) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { onAction(EpisodeAction.DismissJumpPrompt) },
+                title = { Text(stringResource(CoreR.string.jump_prompt_title)) },
+                text = { Text(stringResource(CoreR.string.jump_prompt_message)) },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(
+                        onClick = { onAction(EpisodeAction.MoveMySpot) },
+                    ) {
+                        Text(stringResource(CoreR.string.move_my_spot))
+                    }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(
+                        onClick = { onAction(EpisodeAction.DismissJumpPrompt) },
+                    ) {
+                        Text(stringResource(CoreR.string.keep_watching_here))
+                    }
+                },
+            )
+        }
 
         ItemTopBar(
             hasBackButton = true,

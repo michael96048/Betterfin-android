@@ -1,1 +1,1 @@
-Third-party native Jellyfin app
+Betterfin for Android phones and tablets

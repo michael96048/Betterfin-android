@@ -124,11 +124,7 @@ class JellyfinRepositoryOfflineImpl(
                 database
                     .searchShows(appPreferences.getValue(appPreferences.currentServer)!!, query)
                     .map { it.toFindroidShow(database, jellyfinApi.userId!!) }
-            val episodes =
-                database
-                    .searchEpisodes(appPreferences.getValue(appPreferences.currentServer)!!, query)
-                    .map { it.toFindroidEpisode(database, jellyfinApi.userId!!) }
-            movies + shows + episodes
+            movies + shows
         }
     }
 

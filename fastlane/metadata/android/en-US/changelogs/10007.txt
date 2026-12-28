@@ -1,0 +1,12 @@
+Betterfin v0.1.0-beta.7 for Android phones and tablets.
+
+- Rebranded from Findroid with the Chrome blue horizon fin identity
+- Continue Watching and Next Up removal without marking watched
+- Smart Continue Watching jump prompt
+- Forgiving Movies and TV search with voice input
+- Show-Shuffle playlists with isolated local history
+- Series rewatch reset, Auto Quality, Skip Intro/Credits
+- Recommended For You, customizable Home rows, Who's watching profiles
+- Feedback, 7-day trial, Friends & Family unlock codes
+- Trailers, Parents Guide, Rotten Tomatoes, CAM upgrade reminders
+- Separate Anime and Animation genre filters

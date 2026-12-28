@@ -17,7 +17,12 @@ import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.model.api.PersonKind
 
 @HiltViewModel
-class ShowViewModel @Inject constructor(private val repository: JellyfinRepository) : ViewModel() {
+class ShowViewModel
+@Inject
+constructor(
+    private val repository: JellyfinRepository,
+    private val betterfinLibraryService: dev.jdtech.jellyfin.betterfin.BetterfinLibraryService,
+) : ViewModel() {
     private val _state = MutableStateFlow(ShowState())
     val state = _state.asStateFlow()
 
@@ -98,6 +103,18 @@ class ShowViewModel @Inject constructor(private val repository: JellyfinReposito
             is ShowAction.UnmarkAsFavorite -> {
                 viewModelScope.launch {
                     repository.unmarkAsFavorite(showId)
+                    loadShow(showId)
+                }
+            }
+            is ShowAction.ResetForRewatch -> {
+                viewModelScope.launch {
+                    betterfinLibraryService.resetSeriesForRewatch(showId)
+                    loadShow(showId)
+                }
+            }
+            is ShowAction.RemoveFromNextUp -> {
+                viewModelScope.launch {
+                    state.value.show?.let { betterfinLibraryService.hideFromNextUp(it) }
                     loadShow(showId)
                 }
             }

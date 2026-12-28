@@ -16,7 +16,7 @@ android {
     buildToolsVersion = Versions.BUILD_TOOLS
 
     defaultConfig {
-        applicationId = "dev.jdtech.jellyfin"
+        applicationId = "com.betterfin.android"
         minSdk = Versions.MIN_SDK
         targetSdk = Versions.TARGET_SDK
 

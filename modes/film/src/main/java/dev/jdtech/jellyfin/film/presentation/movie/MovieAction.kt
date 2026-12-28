@@ -20,4 +20,8 @@ sealed interface MovieAction {
     data object OnHomeClick : MovieAction
 
     data class NavigateToPerson(val personId: UUID) : MovieAction
+
+    data object RemindWhenUpgraded : MovieAction
+
+    data object RemoveFromContinueWatching : MovieAction
 }

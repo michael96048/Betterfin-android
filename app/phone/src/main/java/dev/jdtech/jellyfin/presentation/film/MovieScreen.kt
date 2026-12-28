@@ -46,6 +46,7 @@ import dev.jdtech.jellyfin.film.presentation.movie.MovieAction
 import dev.jdtech.jellyfin.film.presentation.movie.MovieState
 import dev.jdtech.jellyfin.film.presentation.movie.MovieViewModel
 import dev.jdtech.jellyfin.presentation.film.components.ActorsRow
+import dev.jdtech.jellyfin.presentation.film.components.BetterfinDetailsExtras
 import dev.jdtech.jellyfin.presentation.film.components.ExtraInfoText
 import dev.jdtech.jellyfin.presentation.film.components.InfoText
 import dev.jdtech.jellyfin.presentation.film.components.ItemButtonsBar
@@ -252,6 +253,14 @@ private fun MovieScreenLayout(
                         Spacer(Modifier.height(MaterialTheme.spacings.medium))
                     }
                     OverviewText(text = movie.overview, maxCollapsedLines = 3)
+                    Spacer(Modifier.height(MaterialTheme.spacings.medium))
+                    BetterfinDetailsExtras(
+                        movie = movie,
+                        lowQuality = state.lowQuality,
+                        onWatchNow = { onAction(MovieAction.Play(startFromBeginning = false)) },
+                        onRemindUpgrade = { onAction(MovieAction.RemindWhenUpgraded) },
+                        onPlayTrailer = { uri -> onAction(MovieAction.PlayTrailer(uri)) },
+                    )
                     Spacer(Modifier.height(MaterialTheme.spacings.medium))
                     InfoText(
                         genres = movie.genres,

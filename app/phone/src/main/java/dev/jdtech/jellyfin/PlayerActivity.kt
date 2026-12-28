@@ -93,6 +93,15 @@ class PlayerActivity : BasePlayerActivity() {
         val itemId = UUID.fromString(intent.extras!!.getString("itemId"))
         val itemKind = intent.extras!!.getString("itemKind")
         val startFromBeginning = intent.extras!!.getBoolean("startFromBeginning")
+        if (intent.extras?.getBoolean("showShuffle") == true) {
+            val ids =
+                intent.extras?.getStringArrayList("shuffleIds")?.mapNotNull {
+                    runCatching { UUID.fromString(it) }.getOrNull()
+                } ?: emptyList()
+            dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleSession.begin(ids)
+        } else {
+            dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleSession.end()
+        }
 
         binding = ActivityPlayerBinding.inflate(layoutInflater)
         setContentView(binding.root)

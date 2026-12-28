@@ -42,6 +42,8 @@
     <color name="yellow">#F2C94C</color>
     <color name="player_background">#AA000000</color>
 
-    <color name="logo_primary">#FF3DDC84</color>
-    <color name="logo_secondary">#FF00A4DC</color>
+    <color name="logo_primary">#FF7EB6FF</color>
+    <color name="logo_secondary">#FF2EC8FF</color>
+    <color name="betterfin_slate">#FF0B1320</color>
+    <color name="betterfin_horizon">#FF2EC8FF</color>
 </resources>

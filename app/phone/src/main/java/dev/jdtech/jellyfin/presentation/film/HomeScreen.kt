@@ -116,7 +116,7 @@ private fun HomeScreenLayout(state: HomeState, onAction: (HomeAction) -> Unit) {
                         )
                     }
                 }
-                state.resumeSection?.let { section ->
+                state.recommendedSection?.let { section ->
                     item(key = section.id) {
                         HomeSection(
                             section = section.homeSection,
@@ -126,7 +126,29 @@ private fun HomeScreenLayout(state: HomeState, onAction: (HomeAction) -> Unit) {
                         )
                     }
                 }
+                state.resumeSection?.let { section ->
+                    item(key = section.id) {
+                        HomeSection(
+                            section = section.homeSection,
+                            itemsPadding = itemsPadding,
+                            onAction = onAction,
+                            onRemove = { onAction(HomeAction.OnRemoveFromContinueWatching(it)) },
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
+                }
                 state.nextUpSection?.let { section ->
+                    item(key = section.id) {
+                        HomeSection(
+                            section = section.homeSection,
+                            itemsPadding = itemsPadding,
+                            onAction = onAction,
+                            onRemove = { onAction(HomeAction.OnRemoveFromNextUp(it)) },
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
+                }
+                state.pinnedSection?.let { section ->
                     item(key = section.id) {
                         HomeSection(
                             section = section.homeSection,

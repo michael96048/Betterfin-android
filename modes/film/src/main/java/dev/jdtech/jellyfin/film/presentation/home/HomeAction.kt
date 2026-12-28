@@ -15,4 +15,8 @@ sealed interface HomeAction {
     data object OnSettingsClick : HomeAction
 
     data object OnManageServers : HomeAction
+
+    data class OnRemoveFromContinueWatching(val item: FindroidItem) : HomeAction
+
+    data class OnRemoveFromNextUp(val item: FindroidItem) : HomeAction
 }

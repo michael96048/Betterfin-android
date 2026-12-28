@@ -21,7 +21,7 @@
     <string name="settings_category_permissions">Permissions</string>
     <string name="permission_local_network">Local network access</string>
     <string name="permission_local_network_summary">Required to find and connect to servers on your local network</string>
-    <string name="permission_local_network_rationale">Findroid needs access to your local network to find and connect to your Jellyfin server. Remote servers are not affected.</string>
+    <string name="permission_local_network_rationale">Betterfin needs access to your local network to find and connect to your Jellyfin server. Remote servers are not affected.</string>
     <string name="permission_status_granted">Granted</string>
     <string name="permission_status_denied">Denied</string>
     <string name="pref_player_mpv_hwdec">Hardware decoding</string>
@@ -112,4 +112,10 @@
     <string name="advanced">Advanced</string>
     <string name="discard_changes_dialog_title">Discard changes?</string>
     <string name="discard_changes_dialog_text">You have unsaved changes.</string>
+    <string name="auto_quality">Auto Quality</string>
+    <string name="auto_quality_summary">Temporarily lower streaming quality after repeated buffering. Your saved quality preference is not changed.</string>
+    <string name="who_watching">Who\'s watching?</string>
+    <string name="customize_home_rows">Customize Home rows</string>
+    <string name="playlists">Show-Shuffle playlists</string>
+    <string name="feedback">Feedback &amp; Crash Reports</string>
 </resources>

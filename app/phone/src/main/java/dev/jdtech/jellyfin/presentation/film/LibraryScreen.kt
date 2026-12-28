@@ -58,6 +58,7 @@ import dev.jdtech.jellyfin.presentation.utils.plus
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 
 @Composable
 fun LibraryScreen(
@@ -66,8 +67,13 @@ fun LibraryScreen(
     libraryType: CollectionType,
     onItemClick: (item: FindroidItem) -> Unit,
     navigateBack: () -> Unit,
+    onShuffleShows: (List<UUID>) -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
+    betterfinViewModel: dev.jdtech.jellyfin.presentation.betterfin.BetterfinViewModel =
+        hiltViewModel(),
 ) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     var initialLoad by rememberSaveable { mutableStateOf(true) }
@@ -82,11 +88,39 @@ fun LibraryScreen(
 
     LibraryScreenLayout(
         libraryName = libraryName,
+        libraryType = libraryType,
         state = state,
         onAction = { action ->
             when (action) {
                 is LibraryAction.OnItemClick -> onItemClick(action.item)
                 is LibraryAction.OnBackClick -> navigateBack()
+                is LibraryAction.ShuffleShows -> {
+                    scope.launch {
+                        val queue =
+                            betterfinViewModel.libraryService.buildLibraryShuffleQueue(libraryId)
+                        val ids = queue.map { it.id }
+                        onShuffleShows(ids)
+                        if (ids.isNotEmpty()) {
+                            val intent =
+                                android.content.Intent(
+                                    context,
+                                    dev.jdtech.jellyfin.PlayerActivity::class.java,
+                                )
+                            intent.putExtra("itemId", ids.first().toString())
+                            intent.putExtra(
+                                "itemKind",
+                                org.jellyfin.sdk.model.api.BaseItemKind.EPISODE.serialName,
+                            )
+                            intent.putExtra("startFromBeginning", true)
+                            intent.putExtra("showShuffle", true)
+                            intent.putStringArrayListExtra(
+                                "shuffleIds",
+                                ArrayList(ids.map { it.toString() }),
+                            )
+                            context.startActivity(intent)
+                        }
+                    }
+                }
                 else -> Unit
             }
             viewModel.onAction(action)
@@ -98,6 +132,7 @@ fun LibraryScreen(
 @Composable
 private fun LibraryScreenLayout(
     libraryName: String,
+    libraryType: CollectionType = CollectionType.Movies,
     state: LibraryState,
     onAction: (LibraryAction) -> Unit,
 ) {
@@ -126,6 +161,14 @@ private fun LibraryScreenLayout(
                     }
                 },
                 actions = {
+                    if (libraryType == CollectionType.TvShows) {
+                        IconButton(onClick = { onAction(LibraryAction.ShuffleShows) }) {
+                            Icon(
+                                painter = painterResource(CoreR.drawable.ic_play),
+                                contentDescription = null,
+                            )
+                        }
+                    }
                     IconButton(onClick = { showSortByDialog = true }) {
                         Icon(
                             painter = painterResource(CoreR.drawable.ic_arrow_down_up),
@@ -139,27 +182,68 @@ private fun LibraryScreenLayout(
         },
     ) { innerPadding ->
         Column {
+            if (state.genres.isNotEmpty()) {
+                androidx.compose.foundation.lazy.LazyRow(
+                    contentPadding = contentPadding + innerPadding,
+                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small),
+                ) {
+                    item {
+                        androidx.compose.material3.FilterChip(
+                            selected = state.selectedGenre == null,
+                            onClick = { onAction(LibraryAction.SelectGenre(null)) },
+                            label = { Text("All") },
+                        )
+                    }
+                    items(state.genres.size) { index ->
+                        val genre = state.genres[index]
+                        androidx.compose.material3.FilterChip(
+                            selected = state.selectedGenre == genre,
+                            onClick = { onAction(LibraryAction.SelectGenre(genre)) },
+                            label = { Text(genre) },
+                        )
+                    }
+                }
+            }
             ErrorGroup(
                 loadStates = items.loadState,
                 onRefresh = { items.refresh() },
                 modifier = Modifier.fillMaxWidth().padding(contentPadding + innerPadding),
             )
-            LazyVerticalGrid(
-                columns = GridCellsAdaptiveWithMinColumns(minSize = 160.dp, minColumns = 2),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = contentPadding + innerPadding,
-                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.default),
-                verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.default),
-            ) {
-                items(count = items.itemCount, key = items.itemKey { it.id }) {
-                    val item = items[it]
-                    item?.let { item ->
+            if (state.selectedGenre != null) {
+                LazyVerticalGrid(
+                    columns = GridCellsAdaptiveWithMinColumns(minSize = 160.dp, minColumns = 2),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = contentPadding + innerPadding,
+                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.default),
+                    verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.default),
+                ) {
+                    items(state.genreItems.size) { index ->
+                        val item = state.genreItems[index]
                         ItemCard(
                             item = item,
                             direction = Direction.VERTICAL,
                             onClick = { onAction(LibraryAction.OnItemClick(item)) },
-                            modifier = Modifier.animateItem(),
                         )
+                    }
+                }
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCellsAdaptiveWithMinColumns(minSize = 160.dp, minColumns = 2),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = contentPadding + innerPadding,
+                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.default),
+                    verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.default),
+                ) {
+                    items(count = items.itemCount, key = items.itemKey { it.id }) {
+                        val item = items[it]
+                        item?.let { item ->
+                            ItemCard(
+                                item = item,
+                                direction = Direction.VERTICAL,
+                                onClick = { onAction(LibraryAction.OnItemClick(item)) },
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
                     }
                 }
             }

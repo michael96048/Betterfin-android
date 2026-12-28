@@ -9,6 +9,12 @@ sealed interface SettingsEvent {
 
     data object NavigateToAbout : SettingsEvent
 
+    data object NavigateToFeedback : SettingsEvent
+
+    data object NavigateToHomeRows : SettingsEvent
+
+    data object NavigateToPlaylists : SettingsEvent
+
     data class NavigateToSettings(val indexes: List<Int>) : SettingsEvent
 
     data class NavigateToSettingsFileEdit(val filePath: String) : SettingsEvent

@@ -37,6 +37,9 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
 
+    @Inject
+    lateinit var betterfinLocalStore: dev.jdtech.jellyfin.betterfin.prefs.BetterfinLocalStore
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
 
@@ -47,6 +50,14 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
             Timber.plant(Timber.DebugTree())
         } else {
             Timber.plant(ReleaseTree())
+        }
+
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            betterfinLocalStore.setLastCrashSummary(
+                throwable::class.java.simpleName + ": " + (throwable.message ?: "unknown"),
+            )
+            previous?.uncaughtException(thread, throwable)
         }
 
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {

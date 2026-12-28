@@ -116,8 +116,13 @@ fun AboutScreen(navigateBack: () -> Unit) {
                             )
                             Spacer(Modifier.height(MaterialTheme.spacings.medium))
                             Text(
-                                text = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                                text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                                 style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Spacer(Modifier.height(MaterialTheme.spacings.small))
+                            Text(
+                                text = stringResource(CoreR.string.betterfin_credits),
+                                style = MaterialTheme.typography.bodySmall,
                             )
                             Spacer(Modifier.height(MaterialTheme.spacings.small))
                             Text(
@@ -135,7 +140,7 @@ fun AboutScreen(navigateBack: () -> Unit) {
                                     onClick = {
                                         try {
                                             uriHandler.openUri(
-                                                "https://github.com/jarnedemeulemeester/findroid",
+                                                "https://github.com/michael96048/Betterfin-android",
                                             )
                                         } catch (e: IllegalArgumentException) {
                                             Toast.makeText(

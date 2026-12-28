@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.presentation.film.components
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,12 +32,14 @@ import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 fun ItemCard(
     item: FindroidItem,
     direction: Direction,
     onClick: (FindroidItem) -> Unit,
     modifier: Modifier = Modifier,
     showSeriesName: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val width =
         when (direction) {
@@ -48,7 +51,10 @@ fun ItemCard(
             modifier
                 .width(width.dp)
                 .clip(MaterialTheme.shapes.small)
-                .clickable(onClick = { onClick(item) }),
+                .combinedClickable(
+                    onClick = { onClick(item) },
+                    onLongClick = onLongClick,
+                ),
     ) {
         Surface(shape = MaterialTheme.shapes.small) {
             Box {

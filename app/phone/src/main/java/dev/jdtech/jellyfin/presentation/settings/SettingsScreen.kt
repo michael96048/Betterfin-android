@@ -59,6 +59,9 @@ fun SettingsScreen(
     navigateToServers: () -> Unit,
     navigateToUsers: () -> Unit,
     navigateToAbout: () -> Unit,
+    navigateToFeedback: () -> Unit = {},
+    navigateToHomeRows: () -> Unit = {},
+    navigateToPlaylists: () -> Unit = {},
     navigateBack: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -76,6 +79,9 @@ fun SettingsScreen(
             is SettingsEvent.NavigateToUsers -> navigateToUsers()
             is SettingsEvent.NavigateToServers -> navigateToServers()
             is SettingsEvent.NavigateToAbout -> navigateToAbout()
+            is SettingsEvent.NavigateToFeedback -> navigateToFeedback()
+            is SettingsEvent.NavigateToHomeRows -> navigateToHomeRows()
+            is SettingsEvent.NavigateToPlaylists -> navigateToPlaylists()
             is SettingsEvent.UpdateTheme -> {
                 val uiModeManager = context.getSystemService(UiModeManager::class.java)
                 val nightMode =
