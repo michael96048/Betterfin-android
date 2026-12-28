@@ -52,6 +52,7 @@
             android:id="@+id/extra_buttons"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:gravity="center_vertical"
             android:orientation="horizontal"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toTopOf="parent">
@@ -105,22 +106,23 @@
                 android:layout_height="0dp" />
 
             <LinearLayout
+                android:id="@+id/audio_track_control"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_gravity="end"
-                android:gravity="bottom"
+                android:layout_gravity="center_vertical"
+                android:baselineAligned="false"
+                android:gravity="center_vertical"
+                android:minHeight="56dp"
                 android:orientation="horizontal">
 
                 <ImageButton
                     android:id="@+id/btn_audio_track"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="@drawable/transparent_circle_background"
                     android:contentDescription="@string/select_audio_track"
-                    android:paddingStart="16dp"
-                    android:paddingTop="16dp"
-                    android:paddingEnd="4dp"
-                    android:paddingBottom="16dp"
+                    android:padding="12dp"
+                    android:scaleType="fitCenter"
                     android:src="@drawable/ic_speaker_waves"
                     app:tint="@android:color/white" />
 
@@ -128,19 +130,15 @@
                     android:id="@+id/audio_track_badge"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="bottom"
-                    android:layout_marginEnd="8dp"
-                    android:layout_marginBottom="16dp"
-                    android:background="@drawable/circle_background"
-                    android:backgroundTint="#CC000000"
-                    android:gravity="center"
+                    android:layout_marginStart="2dp"
+                    android:layout_marginEnd="4dp"
+                    android:gravity="bottom"
                     android:includeFontPadding="false"
-                    android:paddingStart="4dp"
-                    android:paddingEnd="4dp"
+                    android:minHeight="48dp"
                     android:paddingBottom="0dp"
                     android:text="1"
                     android:textColor="@android:color/white"
-                    android:textSize="10sp"
+                    android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
