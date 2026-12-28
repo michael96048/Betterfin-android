@@ -135,6 +135,24 @@ class BetterfinLocalStore(context: Context) {
         prefs.edit().putString(KEY_PINNED_PLAYLISTS, ids.joinToString(",")).apply()
     }
 
+    fun continueWatchingSnapshot(serverId: String, userId: String): String? =
+        prefs.getString(continueWatchingKey(serverId, userId), null)
+
+    fun setContinueWatchingSnapshot(serverId: String, userId: String, json: String) {
+        prefs.edit().putString(continueWatchingKey(serverId, userId), json).apply()
+    }
+
+    fun recommendedSnapshot(serverId: String, userId: String): String? =
+        prefs.getString(recommendedSnapshotKey(serverId, userId), null)
+
+    fun setRecommendedSnapshot(serverId: String, userId: String, json: String) {
+        prefs
+            .edit()
+            .putString(recommendedSnapshotKey(serverId, userId), json)
+            .putLong(recommendedAtKey(serverId, userId), System.currentTimeMillis())
+            .apply()
+    }
+
     fun cachedRecommendedIds(serverId: String, userId: String): List<String> =
         prefs
             .getString(recommendedIdsKey(serverId, userId), null)
@@ -153,9 +171,10 @@ class BetterfinLocalStore(context: Context) {
         ttlMs: Long = 30 * 60 * 1000L,
     ): Boolean {
         val cachedAt = cachedRecommendedAt(serverId, userId)
+        val hasSnapshot = !recommendedSnapshot(serverId, userId).isNullOrBlank()
         return cachedAt > 0L &&
             nowMs - cachedAt < ttlMs &&
-            cachedRecommendedIds(serverId, userId).isNotEmpty()
+            (hasSnapshot || cachedRecommendedIds(serverId, userId).isNotEmpty())
     }
 
     fun setCachedRecommended(serverId: String, userId: String, ids: List<String>) {
@@ -208,5 +227,11 @@ class BetterfinLocalStore(context: Context) {
 
         private fun recommendedAtKey(serverId: String, userId: String) =
             "recommended_at_${serverId}_$userId"
+
+        private fun continueWatchingKey(serverId: String, userId: String) =
+            "continue_watching_${serverId}_$userId"
+
+        private fun recommendedSnapshotKey(serverId: String, userId: String) =
+            "recommended_snapshot_${serverId}_$userId"
     }
 }
