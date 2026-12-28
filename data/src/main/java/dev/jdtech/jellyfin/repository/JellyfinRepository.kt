@@ -113,9 +113,9 @@ interface JellyfinRepository {
 
     suspend fun unmarkAsFavorite(itemId: UUID)
 
-    suspend fun markAsPlayed(itemId: UUID)
+    suspend fun markAsPlayed(itemId: UUID): Boolean
 
-    suspend fun markAsUnplayed(itemId: UUID)
+    suspend fun markAsUnplayed(itemId: UUID): Boolean
 
     fun getBaseUrl(): String
 

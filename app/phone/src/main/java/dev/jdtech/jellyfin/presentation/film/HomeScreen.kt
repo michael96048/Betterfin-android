@@ -84,6 +84,14 @@ fun HomeScreen(
                     )
                     .show()
             }
+            HomeEvent.MarkWatchedFailed -> {
+                Toast.makeText(
+                        context,
+                        context.getString(CoreR.string.mark_watched_failed),
+                        Toast.LENGTH_LONG,
+                    )
+                    .show()
+            }
         }
     }
 

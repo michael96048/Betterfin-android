@@ -22,6 +22,7 @@ import dev.jdtech.jellyfin.models.FindroidEpisode
 import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.models.FindroidMovie
 import dev.jdtech.jellyfin.models.FindroidShow
+import dev.jdtech.jellyfin.models.toEpochMs
 import dev.jdtech.jellyfin.models.toFindroidEpisode
 import dev.jdtech.jellyfin.models.toFindroidItem
 import dev.jdtech.jellyfin.repository.JellyfinRepository
@@ -133,31 +134,61 @@ constructor(
         return hiddenFromServer || seriesId != null
     }
 
-    suspend fun loadUnifiedContinueWatching(): List<FindroidItem> {
-        val resume = repository.getResumeItems()
-        val nextUp = filterHiddenNextUp(repository.getNextUp())
-        val filledNextUp = coroutineScope {
-            nextUp
-                .map { episode ->
-                    async {
-                        if (episode.lastPlayedEpochMs > 0L) {
-                            episode
-                        } else {
-                            val seriesPlayed = runCatching {
-                                repository.getShow(episode.seriesId).lastPlayedEpochMs
-                            }
-                                .getOrDefault(0L)
-                            episode.copy(lastPlayedEpochMs = seriesPlayed)
-                        }
-                    }
-                }
-                .awaitAll()
+    suspend fun loadUnifiedContinueWatching(): List<FindroidItem> = coroutineScope {
+        val resumeDeferred = async { repository.getResumeItems() }
+        val nextUpDeferred = async { filterHiddenNextUp(repository.getNextUp()) }
+        val resume = resumeDeferred.await()
+        val nextUp = nextUpDeferred.await()
+        val missingSeriesIds =
+            nextUp.filter { it.lastPlayedEpochMs <= 0L }.map { it.seriesId }.distinct()
+        val seriesPlayed =
+            if (missingSeriesIds.isEmpty()) {
+                emptyMap()
+            } else {
+                kotlinx.coroutines.withTimeoutOrNull(4_000L) {
+                    loadSeriesLastPlayed(missingSeriesIds)
+                } ?: emptyMap()
+            }
+        val filledNextUp = nextUp.map { episode ->
+            if (episode.lastPlayedEpochMs > 0L) {
+                episode
+            } else {
+                episode.copy(
+                    lastPlayedEpochMs = seriesPlayed[episode.seriesId] ?: 0L,
+                )
+            }
         }
-        return dev.jdtech.jellyfin.betterfin.home.UnifiedContinueWatching.merge(
-            resume,
-            filledNextUp,
-        )
+        dev.jdtech.jellyfin.betterfin.home.UnifiedContinueWatching.merge(resume, filledNextUp)
     }
+
+    private suspend fun loadSeriesLastPlayed(seriesIds: List<UUID>): Map<UUID, Long> =
+        withContext(Dispatchers.IO) {
+            val userId = jellyfinApi.userId ?: return@withContext emptyMap()
+            runCatching {
+                    jellyfinApi.libraryApi
+                        .getItems(userId = userId, ids = seriesIds)
+                        .content
+                        .items
+                        .associate { dto ->
+                            dto.id to dto.userData?.lastPlayedDate.toEpochMs()
+                        }
+                }
+                .getOrDefault(emptyMap())
+        }
+
+    suspend fun loadItemsByIds(ids: List<UUID>): List<FindroidItem> =
+        withContext(Dispatchers.IO) {
+            if (ids.isEmpty()) return@withContext emptyList()
+            val userId = jellyfinApi.userId ?: return@withContext emptyList()
+            runCatching {
+                    jellyfinApi.libraryApi
+                        .getItems(userId = userId, ids = ids)
+                        .content
+                        .items
+                        .mapNotNull { it.toFindroidItem(repository, database) }
+                }
+                .getOrDefault(emptyList())
+        }
 
     suspend fun filterHiddenNextUp(items: List<FindroidEpisode>): List<FindroidEpisode> {
         val hidden = hiddenNextUpSeriesIds().map { it.lowercase() }.toSet()
@@ -384,29 +415,31 @@ constructor(
         return queue.mapNotNull { index[it.id.lowercase()] }
     }
 
-    suspend fun loadRecommendations(): List<RecommendedFindroidItem> = coroutineScope {
-        val resumeIds = runCatching {
-            repository.getResumeItems().map { it.id.toString().lowercase() }.toSet()
-        }
-            .getOrDefault(emptySet())
+    suspend fun loadRecommendations(
+        resumeIds: Set<String> = emptySet(),
+    ): List<RecommendedFindroidItem> = coroutineScope {
+        val pendingWatched = localStore.pendingWatchedIds()
         val seeds = RecommendationEngine.preferFeatureLengthMovieSeeds(loadSeeds())
         val collected = mutableListOf<Pair<FindroidItem, RecommendationCandidate>>()
         val similar =
-            seeds.take(5).map { seed ->
+            seeds.take(3).map { seed ->
                 async {
-                    val items = runCatching {
-                        withContext(Dispatchers.IO) {
-                            jellyfinApi.libraryApi
-                                .getSimilarItems(
-                                    itemId = UUID.fromString(seed.id),
-                                    userId = jellyfinApi.userId,
-                                    limit = 6,
-                                )
-                                .content
-                                .items
-                        }
-                    }
-                        .getOrDefault(emptyList())
+                    val items =
+                        kotlinx.coroutines.withTimeoutOrNull(6_000L) {
+                            runCatching {
+                                    withContext(Dispatchers.IO) {
+                                        jellyfinApi.libraryApi
+                                            .getSimilarItems(
+                                                itemId = UUID.fromString(seed.id),
+                                                userId = jellyfinApi.userId,
+                                                limit = 6,
+                                            )
+                                            .content
+                                            .items
+                                    }
+                                }
+                                .getOrDefault(emptyList())
+                        } ?: emptyList()
                     val reason =
                         RecommendationEngine.reasonForRecommendationType(
                             if (seed.liked) "SimilarToLikedItem" else "SimilarToRecentlyPlayed",
@@ -416,6 +449,9 @@ constructor(
                     items.mapNotNull { dto ->
                         val item =
                             dto.toFindroidItem(repository, database) ?: return@mapNotNull null
+                        if (item.played || item.id.toString().lowercase() in pendingWatched) {
+                            return@mapNotNull null
+                        }
                         item to item.toCandidate(reason, key)
                     }
                 }
@@ -426,9 +462,14 @@ constructor(
         val byId = collected.associateBy { it.first.id.toString().lowercase() }
         val recommended = selected.mapNotNull { candidate ->
             val item = byId[candidate.id.lowercase()]?.first ?: return@mapNotNull null
+            if (item.played || item.id.toString().lowercase() in pendingWatched) {
+                return@mapNotNull null
+            }
             RecommendedFindroidItem(item, candidate.reason)
         }
-        applyQualityUpgradePins(recommended)
+        applyQualityUpgradePins(recommended).filter {
+            !it.item.played && it.item.id.toString().lowercase() !in pendingWatched
+        }
     }
 
     suspend fun applyQualityUpgradePins(
@@ -544,6 +585,7 @@ constructor(
                     filters = listOf(filter),
                     sortBy = listOf(ItemSortBy.DATE_PLAYED),
                     sortOrder = listOf(SortOrder.DESCENDING),
+                    fields = emptyList(),
                     limit = limit,
                 )
                 .content
@@ -563,6 +605,7 @@ constructor(
                         filters = listOf(ItemFilter.IS_PLAYED),
                         sortBy = listOf(ItemSortBy.DATE_PLAYED),
                         sortOrder = listOf(SortOrder.DESCENDING),
+                        fields = emptyList(),
                         limit = 12,
                     )
                     .content
@@ -575,12 +618,11 @@ constructor(
             PlayedEpisodeSeed(seriesId, episode.seriesName.orEmpty())
         }
         if (refs.isEmpty()) return emptyList()
-        val seriesById = mutableMapOf<String, SeriesSeedState>()
-        for (ref in refs.distinctBy { it.seriesId.lowercase() }) {
-            val series =
-                runCatching { repository.getShow(UUID.fromString(ref.seriesId)) }.getOrNull()
-                    ?: continue
-            seriesById[series.id.toString().lowercase()] =
+        val seriesIds =
+            refs.mapNotNull { runCatching { UUID.fromString(it.seriesId) }.getOrNull() }.distinct()
+        val seriesItems = loadItemsByIds(seriesIds)
+        val seriesById = seriesItems.associate { series ->
+            series.id.toString().lowercase() to
                 SeriesSeedState(
                     id = series.id.toString(),
                     name = series.name,

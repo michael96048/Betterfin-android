@@ -284,20 +284,20 @@ class JellyfinRepositoryOfflineImpl(
         }
     }
 
-    override suspend fun markAsPlayed(itemId: UUID) {
+    override suspend fun markAsPlayed(itemId: UUID): Boolean =
         withContext(Dispatchers.IO) {
             database.setPlayed(jellyfinApi.userId!!, itemId, true)
             database.setPlaybackPositionTicks(itemId, jellyfinApi.userId!!, 0)
             database.setUserDataToBeSynced(jellyfinApi.userId!!, itemId, true)
+            true
         }
-    }
 
-    override suspend fun markAsUnplayed(itemId: UUID) {
+    override suspend fun markAsUnplayed(itemId: UUID): Boolean =
         withContext(Dispatchers.IO) {
             database.setPlayed(jellyfinApi.userId!!, itemId, false)
             database.setUserDataToBeSynced(jellyfinApi.userId!!, itemId, true)
+            true
         }
-    }
 
     override fun getBaseUrl(): String {
         return ""

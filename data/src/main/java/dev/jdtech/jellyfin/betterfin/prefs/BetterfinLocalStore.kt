@@ -135,6 +135,57 @@ class BetterfinLocalStore(context: Context) {
         prefs.edit().putString(KEY_PINNED_PLAYLISTS, ids.joinToString(",")).apply()
     }
 
+    fun cachedRecommendedIds(serverId: String, userId: String): List<String> =
+        prefs
+            .getString(recommendedIdsKey(serverId, userId), null)
+            ?.split(',')
+            ?.map { it.trim() }
+            ?.filter { it.isNotBlank() }
+            .orEmpty()
+
+    fun cachedRecommendedAt(serverId: String, userId: String): Long =
+        prefs.getLong(recommendedAtKey(serverId, userId), 0L)
+
+    fun recommendedCacheFresh(
+        serverId: String,
+        userId: String,
+        nowMs: Long = System.currentTimeMillis(),
+        ttlMs: Long = 30 * 60 * 1000L,
+    ): Boolean {
+        val cachedAt = cachedRecommendedAt(serverId, userId)
+        return cachedAt > 0L &&
+            nowMs - cachedAt < ttlMs &&
+            cachedRecommendedIds(serverId, userId).isNotEmpty()
+    }
+
+    fun setCachedRecommended(serverId: String, userId: String, ids: List<String>) {
+        prefs
+            .edit()
+            .putString(recommendedIdsKey(serverId, userId), ids.joinToString(","))
+            .putLong(recommendedAtKey(serverId, userId), System.currentTimeMillis())
+            .apply()
+    }
+
+    fun removeCachedRecommendedId(serverId: String, userId: String, itemId: String) {
+        val next = cachedRecommendedIds(serverId, userId).filterNot { it.equals(itemId, true) }
+        prefs.edit().putString(recommendedIdsKey(serverId, userId), next.joinToString(",")).apply()
+    }
+
+    fun pendingWatchedIds(): Set<String> =
+        prefs.getStringSet(KEY_PENDING_WATCHED, emptySet()).orEmpty()
+
+    fun addPendingWatched(itemId: String) {
+        val next = pendingWatchedIds().toMutableSet()
+        next += itemId.lowercase()
+        prefs.edit().putStringSet(KEY_PENDING_WATCHED, next).apply()
+    }
+
+    fun removePendingWatched(itemId: String) {
+        val next = pendingWatchedIds().toMutableSet()
+        next -= itemId.lowercase()
+        prefs.edit().putStringSet(KEY_PENDING_WATCHED, next).apply()
+    }
+
     companion object {
         const val PREFS_NAME = "betterfin_local"
         private const val KEY_UPGRADE_WATCH = "upgrade_watch"
@@ -144,11 +195,18 @@ class BetterfinLocalStore(context: Context) {
         private const val KEY_FIRST_LAUNCH = "first_launch_ms"
         private const val KEY_LAST_CRASH = "last_crash"
         private const val KEY_PINNED_PLAYLISTS = "pinned_playlists"
+        private const val KEY_PENDING_WATCHED = "pending_watched"
 
         private fun shuffleKey(episodeId: String) = "shuffle_${episodeId.lowercase()}"
 
         private fun pinKey(userId: String) = "pin_$userId"
 
         private fun showPlaylistKey(playlistId: String) = "show_playlist_$playlistId"
+
+        private fun recommendedIdsKey(serverId: String, userId: String) =
+            "recommended_ids_${serverId}_$userId"
+
+        private fun recommendedAtKey(serverId: String, userId: String) =
+            "recommended_at_${serverId}_$userId"
     }
 }

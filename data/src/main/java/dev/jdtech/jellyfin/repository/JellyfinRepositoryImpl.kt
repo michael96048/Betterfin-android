@@ -608,27 +608,29 @@ class JellyfinRepositoryImpl(
         }
     }
 
-    override suspend fun markAsPlayed(itemId: UUID) {
+    override suspend fun markAsPlayed(itemId: UUID): Boolean =
         withContext(Dispatchers.IO) {
             database.setPlayed(jellyfinApi.userId!!, itemId, true)
             try {
                 jellyfinApi.userDataApi.markPlayedItem(itemId)
+                true
             } catch (_: Exception) {
                 database.setUserDataToBeSynced(jellyfinApi.userId!!, itemId, true)
+                false
             }
         }
-    }
 
-    override suspend fun markAsUnplayed(itemId: UUID) {
+    override suspend fun markAsUnplayed(itemId: UUID): Boolean =
         withContext(Dispatchers.IO) {
             database.setPlayed(jellyfinApi.userId!!, itemId, false)
             try {
                 jellyfinApi.userDataApi.markUnplayedItem(itemId)
+                true
             } catch (_: Exception) {
                 database.setUserDataToBeSynced(jellyfinApi.userId!!, itemId, true)
+                false
             }
         }
-    }
 
     override fun getBaseUrl() = jellyfinApi.api.baseUrl.orEmpty()
 

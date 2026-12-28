@@ -26,7 +26,7 @@ Who's watching profiles and optional 4-digit PINs are stored only on this device
 
 ## Optional feedback
 
-If you use **Report a Problem / Suggest a Feature**, Betterfin sends only the message you type, the report type, the platform name `android`, and the app version `0.1.0-beta.10`. You may opt in to attach safe non-personal diagnostics: OS version, device model, and an error code. No personal information, server details, or watch history will ever be transmitted.
+If you use **Report a Problem / Suggest a Feature**, Betterfin sends only the message you type, the report type, the platform name `android`, and the app version `0.1.0-beta.11`. You may opt in to attach safe non-personal diagnostics: OS version, device model, and an error code. No personal information, server details, or watch history will ever be transmitted.
 
 **Auto-Send Error Reports** is on by default and can be turned off in Settings. When enabled, Betterfin sends a sanitized error summary and stack trace with `type: "bug"`, `platform: "android"`, and `app_version`. Server URLs, tokens, usernames, and watch history are stripped before sending. Repeated identical errors are throttled.
 
