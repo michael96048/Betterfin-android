@@ -21,4 +21,12 @@ sealed interface SeasonAction {
     data class NavigateToItem(val item: FindroidItem) : SeasonAction
 
     data class NavigateToSeries(val seriesId: UUID) : SeasonAction
+
+    data object Shuffle : SeasonAction
+
+    data object ShuffleShows : SeasonAction
+
+    data class MarkEpisodePlayed(val episodeId: UUID) : SeasonAction
+
+    data class MarkEpisodeUnplayed(val episodeId: UUID) : SeasonAction
 }

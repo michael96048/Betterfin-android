@@ -90,6 +90,13 @@ interface JellyfinRepository {
 
     suspend fun getStreamUrl(itemId: UUID, mediaSourceId: String): String
 
+    suspend fun getDownloadUrl(
+        itemId: UUID,
+        mediaSourceId: String,
+        quality: dev.jdtech.jellyfin.betterfin.download.DownloadQuality =
+            dev.jdtech.jellyfin.betterfin.download.DownloadQuality.ORIGINAL,
+    ): String
+
     suspend fun getSegments(itemId: UUID): List<FindroidSegment>
 
     suspend fun getTrickplayData(itemId: UUID, width: Int, index: Int): ByteArray?
@@ -106,9 +113,9 @@ interface JellyfinRepository {
 
     suspend fun unmarkAsFavorite(itemId: UUID)
 
-    suspend fun markAsPlayed(itemId: UUID)
+    suspend fun markAsPlayed(itemId: UUID): Boolean
 
-    suspend fun markAsUnplayed(itemId: UUID)
+    suspend fun markAsUnplayed(itemId: UUID): Boolean
 
     fun getBaseUrl(): String
 
@@ -119,4 +126,8 @@ interface JellyfinRepository {
     suspend fun getDownloads(): List<FindroidItem>
 
     fun getUserId(): UUID
+
+    fun getAccessToken(): String?
+
+    suspend fun videoTranscodingAllowed(): Boolean
 }

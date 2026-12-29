@@ -74,6 +74,8 @@ fun HomeView(
                     direction = Direction.VERTICAL,
                     showSeriesName = true,
                     onClick = { onAction(HomeAction.OnItemClick(item)) },
+                    onMarkPlayed = { onAction(HomeAction.OnMarkPlayed(item)) },
+                    onMarkUnplayed = { onAction(HomeAction.OnMarkUnplayed(item)) },
                 )
             }
         }

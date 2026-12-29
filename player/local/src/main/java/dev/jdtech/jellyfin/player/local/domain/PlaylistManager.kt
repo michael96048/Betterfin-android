@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.player.local.domain
 
 import androidx.core.net.toUri
 import androidx.media3.common.MimeTypes
+import dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleSession
 import dev.jdtech.jellyfin.models.FindroidChapter
 import dev.jdtech.jellyfin.models.FindroidEpisode
 import dev.jdtech.jellyfin.models.FindroidItem
@@ -33,6 +34,20 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
         startFromBeginning: Boolean = false,
     ): PlayerItem? {
         Timber.d("Retrieving initial player item")
+
+        if (ShowShuffleSession.isActive() && ShowShuffleSession.queue.isNotEmpty()) {
+            val episodes =
+                ShowShuffleSession.queue.mapNotNull { id ->
+                    runCatching { repository.getEpisode(id) }.getOrNull()
+                }
+            if (episodes.isEmpty()) return null
+            items = episodes
+            startItem = episodes.first()
+            currentItemIndex = 0
+            val playerItem = episodes.first().toPlayerItem(mediaSourceIndex, 0L)
+            playerItems.add(playerItem)
+            return playerItem
+        }
 
         val initialItem =
             when (itemKind) {
@@ -121,7 +136,13 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
         currentItemIndex = items.indexOfFirst { it.id == initialItem.id }
 
         val playbackPosition =
-            if (!startFromBeginning) initialItem.playbackPositionTicks.div(10000) else 0
+            if (ShowShuffleSession.isActive()) {
+                0
+            } else if (!startFromBeginning) {
+                initialItem.playbackPositionTicks.div(10000)
+            } else {
+                0
+            }
         val playerItem = initialItem.toPlayerItem(mediaSourceIndex, playbackPosition)
         playerItems.add(playerItem)
 

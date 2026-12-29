@@ -15,13 +15,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -46,6 +52,7 @@ import dev.jdtech.jellyfin.film.presentation.movie.MovieAction
 import dev.jdtech.jellyfin.film.presentation.movie.MovieState
 import dev.jdtech.jellyfin.film.presentation.movie.MovieViewModel
 import dev.jdtech.jellyfin.presentation.film.components.ActorsRow
+import dev.jdtech.jellyfin.presentation.film.components.BetterfinDetailsExtras
 import dev.jdtech.jellyfin.presentation.film.components.ExtraInfoText
 import dev.jdtech.jellyfin.presentation.film.components.InfoText
 import dev.jdtech.jellyfin.presentation.film.components.ItemButtonsBar
@@ -118,6 +125,7 @@ fun MovieScreen(
                 is MovieAction.OnBackClick -> navigateBack()
                 is MovieAction.OnHomeClick -> navigateHome()
                 is MovieAction.NavigateToPerson -> navigateToPerson(action.personId)
+                is MovieAction.RemoveFromContinueWatching -> navigateHome()
                 else -> Unit
             }
             viewModel.onAction(action)
@@ -235,8 +243,10 @@ private fun MovieScreenLayout(
                             }
                         },
                         onTrailerClick = { uri -> onAction(MovieAction.PlayTrailer(uri)) },
-                        onDownloadClick = { storageIndex ->
-                            onDownloaderAction(DownloaderAction.Download(movie, storageIndex))
+                        onDownloadClick = { storageIndex, quality ->
+                            onDownloaderAction(
+                                DownloaderAction.Download(movie, storageIndex, quality),
+                            )
                         },
                         onDownloadCancelClick = {
                             onDownloaderAction(DownloaderAction.CancelDownload(movie))
@@ -252,6 +262,59 @@ private fun MovieScreenLayout(
                         Spacer(Modifier.height(MaterialTheme.spacings.medium))
                     }
                     OverviewText(text = movie.overview, maxCollapsedLines = 3)
+                    if (movie.playbackPositionTicks > 0) {
+                        var confirmRemove by remember { mutableStateOf(false) }
+                        Spacer(Modifier.height(MaterialTheme.spacings.small))
+                        OutlinedButton(onClick = { confirmRemove = true }) {
+                            Text(stringResource(CoreR.string.remove_from_continue_watching))
+                        }
+                        if (confirmRemove) {
+                            AlertDialog(
+                                onDismissRequest = { confirmRemove = false },
+                                title = {
+                                    Text(
+                                        stringResource(
+                                            CoreR.string.remove_from_continue_watching_title,
+                                        ),
+                                    )
+                                },
+                                text = {
+                                    Text(
+                                        stringResource(
+                                            CoreR.string.remove_from_continue_watching_message,
+                                        ),
+                                    )
+                                },
+                                confirmButton = {
+                                    TextButton(
+                                        onClick = {
+                                            confirmRemove = false
+                                            onAction(MovieAction.RemoveFromContinueWatching)
+                                        },
+                                    ) {
+                                        Text(
+                                            stringResource(
+                                                CoreR.string.remove_from_continue_watching,
+                                            ),
+                                        )
+                                    }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = { confirmRemove = false }) {
+                                        Text(stringResource(CoreR.string.cancel))
+                                    }
+                                },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(MaterialTheme.spacings.medium))
+                    BetterfinDetailsExtras(
+                        movie = movie,
+                        lowQuality = state.lowQuality,
+                        onWatchNow = { onAction(MovieAction.Play(startFromBeginning = false)) },
+                        onRemindUpgrade = { onAction(MovieAction.RemindWhenUpgraded) },
+                        onPlayTrailer = { uri -> onAction(MovieAction.PlayTrailer(uri)) },
+                    )
                     Spacer(Modifier.height(MaterialTheme.spacings.medium))
                     InfoText(
                         genres = movie.genres,
@@ -278,7 +341,21 @@ private fun MovieScreenLayout(
             hasHomeButton = true,
             onBackClick = { onAction(MovieAction.OnBackClick) },
             onHomeClick = { onAction(MovieAction.OnHomeClick) },
-        )
+        ) {
+            state.movie?.let { movie ->
+                dev.jdtech.jellyfin.presentation.film.components.ItemOverflowMenu(
+                    item = movie,
+                    onMarkPlayed = { onAction(MovieAction.MarkAsPlayed) },
+                    onMarkUnplayed = { onAction(MovieAction.UnmarkAsPlayed) },
+                    onRemoveFromContinueWatching =
+                        if (movie.playbackPositionTicks > 0) {
+                            { onAction(MovieAction.RemoveFromContinueWatching) }
+                        } else {
+                            null
+                        },
+                )
+            }
+        }
     }
 }
 

@@ -22,6 +22,7 @@ class LibraryViewModel
 constructor(
     private val jellyfinRepository: JellyfinRepository,
     private val appPreferences: AppPreferences,
+    private val betterfinLibraryService: dev.jdtech.jellyfin.betterfin.BetterfinLibraryService,
 ) : ViewModel() {
     private val _state = MutableStateFlow(LibraryState())
     val state = _state.asStateFlow()
@@ -57,6 +58,11 @@ constructor(
             initSorting()
 
             try {
+                val genres = runCatching {
+                    betterfinLibraryService.loadGenres()
+                }
+                    .getOrDefault(emptyList())
+                _state.emit(_state.value.copy(genres = genres))
                 val items =
                     jellyfinRepository
                         .getItemsPaging(
@@ -104,6 +110,44 @@ constructor(
             is LibraryAction.ChangeSorting -> {
                 if (action.sortBy != this.sortBy || action.sortOrder != this.sortOrder) {
                     setSorting(sortBy = action.sortBy, sortOrder = action.sortOrder)
+                    loadItems()
+                }
+            }
+            is LibraryAction.SelectGenre -> {
+                viewModelScope.launch {
+                    val genre = action.genre
+                    if (genre == null) {
+                        _state.emit(
+                            _state.value.copy(selectedGenre = null, genreItems = emptyList()),
+                        )
+                    } else {
+                        val includeTypes =
+                            when (libraryType) {
+                                CollectionType.Movies ->
+                                    listOf(org.jellyfin.sdk.model.api.BaseItemKind.MOVIE)
+                                CollectionType.TvShows ->
+                                    listOf(org.jellyfin.sdk.model.api.BaseItemKind.SERIES)
+                                else ->
+                                    listOf(
+                                        org.jellyfin.sdk.model.api.BaseItemKind.MOVIE,
+                                        org.jellyfin.sdk.model.api.BaseItemKind.SERIES,
+                                    )
+                            }
+                        val items =
+                            betterfinLibraryService.loadItemsByGenre(parentId, includeTypes, genre)
+                        _state.emit(_state.value.copy(selectedGenre = genre, genreItems = items))
+                    }
+                }
+            }
+            is LibraryAction.MarkPlayed -> {
+                viewModelScope.launch {
+                    jellyfinRepository.markAsPlayed(action.item.id)
+                    loadItems()
+                }
+            }
+            is LibraryAction.MarkUnplayed -> {
+                viewModelScope.launch {
+                    jellyfinRepository.markAsUnplayed(action.item.id)
                     loadItems()
                 }
             }

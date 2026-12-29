@@ -20,4 +20,10 @@ sealed interface EpisodeAction {
     data class NavigateToPerson(val personId: UUID) : EpisodeAction
 
     data class NavigateToSeason(val seasonId: UUID) : EpisodeAction
+
+    data object MoveMySpot : EpisodeAction
+
+    data object DismissJumpPrompt : EpisodeAction
+
+    data object RemoveFromContinueWatching : EpisodeAction
 }

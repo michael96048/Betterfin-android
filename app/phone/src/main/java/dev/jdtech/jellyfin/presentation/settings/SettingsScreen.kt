@@ -7,8 +7,10 @@ import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.recalculateWindowInsets
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -35,6 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jdtech.jellyfin.core.R as CoreR
+import dev.jdtech.jellyfin.models.User
+import dev.jdtech.jellyfin.presentation.components.UserAvatar
+import dev.jdtech.jellyfin.presentation.components.rememberUserPrimaryImageUrl
 import dev.jdtech.jellyfin.presentation.settings.components.SettingsGroupCard
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
@@ -59,12 +65,17 @@ fun SettingsScreen(
     navigateToServers: () -> Unit,
     navigateToUsers: () -> Unit,
     navigateToAbout: () -> Unit,
+    navigateToFeedback: () -> Unit = {},
+    navigateToHomeRows: () -> Unit = {},
+    navigateToPlaylists: () -> Unit = {},
     navigateBack: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
+    currentUserViewModel: CurrentUserViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
 
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val currentUser by currentUserViewModel.user.collectAsStateWithLifecycle()
 
     LaunchedEffect(true) { viewModel.loadPreferences(indexes, DeviceType.PHONE) }
 
@@ -76,6 +87,9 @@ fun SettingsScreen(
             is SettingsEvent.NavigateToUsers -> navigateToUsers()
             is SettingsEvent.NavigateToServers -> navigateToServers()
             is SettingsEvent.NavigateToAbout -> navigateToAbout()
+            is SettingsEvent.NavigateToFeedback -> navigateToFeedback()
+            is SettingsEvent.NavigateToHomeRows -> navigateToHomeRows()
+            is SettingsEvent.NavigateToPlaylists -> navigateToPlaylists()
             is SettingsEvent.UpdateTheme -> {
                 val uiModeManager = context.getSystemService(UiModeManager::class.java)
                 val nightMode =
@@ -122,6 +136,8 @@ fun SettingsScreen(
     SettingsScreenLayout(
         title = indexes.last(),
         state = state,
+        currentUser = currentUser,
+        showProfileHeader = indexes.size <= 1,
         onAction = { action ->
             when (action) {
                 is SettingsAction.OnBackClick -> navigateBack()
@@ -140,6 +156,8 @@ private fun SettingsScreenLayout(
     @StringRes title: Int,
     state: SettingsState,
     onAction: (SettingsAction) -> Unit,
+    currentUser: User? = null,
+    showProfileHeader: Boolean = false,
 ) {
     val contentPadding = PaddingValues(all = MaterialTheme.spacings.default)
 
@@ -171,6 +189,32 @@ private fun SettingsScreenLayout(
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.medium),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            if (showProfileHeader && currentUser != null) {
+                item {
+                    Surface(
+                        modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        shape = MaterialTheme.shapes.medium,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(MaterialTheme.spacings.medium),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement =
+                                Arrangement.spacedBy(MaterialTheme.spacings.medium),
+                        ) {
+                            UserAvatar(
+                                name = currentUser.name,
+                                imageUrl = rememberUserPrimaryImageUrl(currentUser.id),
+                                size = 48.dp,
+                            )
+                            Text(
+                                text = currentUser.name,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+                    }
+                }
+            }
             items(state.preferenceGroups) { group ->
                 SettingsGroupCard(
                     group = group,

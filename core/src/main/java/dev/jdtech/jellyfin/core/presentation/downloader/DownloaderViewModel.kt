@@ -6,6 +6,7 @@ import android.os.Looper
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.jdtech.jellyfin.betterfin.download.DownloadQuality
 import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.models.FindroidSourceType
 import dev.jdtech.jellyfin.models.isDownloading
@@ -42,7 +43,11 @@ class DownloaderViewModel @Inject constructor(private val downloader: Downloader
         }
     }
 
-    private fun download(item: FindroidItem, storageIndex: Int = 0) {
+    private fun download(
+        item: FindroidItem,
+        storageIndex: Int = 0,
+        quality: DownloadQuality = DownloadQuality.ORIGINAL,
+    ) {
         viewModelScope.launch {
             _state.emit(DownloaderState(status = DownloadManager.STATUS_PENDING))
             val (downloadId, uiText) =
@@ -50,13 +55,21 @@ class DownloaderViewModel @Inject constructor(private val downloader: Downloader
                     item = item,
                     sourceId = item.sources.first().id,
                     storageIndex = storageIndex,
+                    quality = quality,
                 )
             if (downloadId != -1L) {
                 this@DownloaderViewModel.downloadId = downloadId
                 pollDownloadProgress(downloadId)
             } else {
+                val blocked =
+                    (uiText as? dev.jdtech.jellyfin.models.UiText.StringResource)?.resId ==
+                        dev.jdtech.jellyfin.core.R.string.download_transcode_unavailable
                 _state.emit(
-                    DownloaderState(status = DownloadManager.STATUS_FAILED, errorText = uiText),
+                    DownloaderState(
+                        status = DownloadManager.STATUS_FAILED,
+                        errorText = uiText,
+                        transcodeBlocked = blocked,
+                    ),
                 )
             }
         }
@@ -114,7 +127,8 @@ class DownloaderViewModel @Inject constructor(private val downloader: Downloader
 
     fun onAction(action: DownloaderAction) {
         when (action) {
-            is DownloaderAction.Download -> download(action.item, action.storageIndex)
+            is DownloaderAction.Download ->
+                download(action.item, action.storageIndex, action.quality)
             is DownloaderAction.DeleteDownload -> deleteDownload(action.item)
             is DownloaderAction.CancelDownload -> cancelDownload(action.item)
         }

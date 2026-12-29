@@ -24,6 +24,7 @@ constructor(
     private val repository: JellyfinRepository,
     private val appPreferences: AppPreferences,
     private val videoMetadataParser: VideoMetadataParser,
+    private val betterfinLibraryService: dev.jdtech.jellyfin.betterfin.BetterfinLibraryService,
 ) : ViewModel() {
     private val _state = MutableStateFlow(EpisodeState())
     val state = _state.asStateFlow()
@@ -35,6 +36,7 @@ constructor(
         viewModelScope.launch {
             try {
                 val episode = repository.getEpisode(episodeId)
+                val jump = betterfinLibraryService.detectJump(episode)
                 val videoMetadata = videoMetadataParser.parse(episode.sources.first())
                 val actors = getActors(episode)
                 val displayExtraInfo = appPreferences.getValue(appPreferences.displayExtraInfo)
@@ -44,6 +46,7 @@ constructor(
                         videoMetadata = videoMetadata,
                         actors = actors,
                         displayExtraInfo = displayExtraInfo,
+                        jumpPrompt = jump?.shouldPrompt == true,
                     ),
                 )
             } catch (e: Exception) {
@@ -84,6 +87,23 @@ constructor(
             is EpisodeAction.UnmarkAsFavorite -> {
                 viewModelScope.launch {
                     repository.unmarkAsFavorite(episodeId)
+                    loadEpisode(episodeId)
+                }
+            }
+            is EpisodeAction.MoveMySpot -> {
+                viewModelScope.launch {
+                    val episode = state.value.episode ?: return@launch
+                    val jump = betterfinLibraryService.detectJump(episode) ?: return@launch
+                    betterfinLibraryService.applyJump(episode, jump)
+                    _state.emit(_state.value.copy(jumpPrompt = false))
+                }
+            }
+            is EpisodeAction.DismissJumpPrompt -> {
+                viewModelScope.launch { _state.emit(_state.value.copy(jumpPrompt = false)) }
+            }
+            is EpisodeAction.RemoveFromContinueWatching -> {
+                viewModelScope.launch {
+                    betterfinLibraryService.hideFromContinueWatching(episodeId)
                     loadEpisode(episodeId)
                 }
             }

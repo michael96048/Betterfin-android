@@ -1,0 +1,5 @@
+Betterfin v0.1.0-beta.10 for Android phones and tablets.
+
+- Continue Watching removal asks once and updates the Home row immediately
+- Overflow menus use Mark as Watched and Mark as Unwatched
+- Card overflow buttons sit at the bottom-right and are easier to tap

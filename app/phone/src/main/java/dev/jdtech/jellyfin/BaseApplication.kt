@@ -37,6 +37,11 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
 
+    @Inject
+    lateinit var betterfinLocalStore: dev.jdtech.jellyfin.betterfin.prefs.BetterfinLocalStore
+
+    @Inject lateinit var autoErrorReporter: dev.jdtech.jellyfin.betterfin.errors.AutoErrorReporter
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
 
@@ -48,6 +53,22 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
         } else {
             Timber.plant(ReleaseTree())
         }
+        Timber.plant(dev.jdtech.jellyfin.utils.ErrorReportTree(autoErrorReporter))
+
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            betterfinLocalStore.setLastCrashSummary(
+                throwable::class.java.simpleName + ": " + (throwable.message ?: "unknown"),
+            )
+            autoErrorReporter.report(throwable)
+            previous?.uncaughtException(thread, throwable)
+        }
+
+        betterfinLocalStore.lastCrashSummary()?.let {
+            autoErrorReporter.report(RuntimeException(it))
+        }
+
+        dev.jdtech.jellyfin.betterfin.bandwidth.LowBandwidthController.refresh(this, appPreferences)
 
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             val mode =

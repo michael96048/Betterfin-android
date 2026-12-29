@@ -1,0 +1,5 @@
+Betterfin v0.1.0-beta.12 for Android phones and tablets.
+
+- Continue Watching and Recommended For You stay visible if one Home request fails
+- Both rows restore immediately from on-device snapshots
+- Recommended falls back to unwatched titles from recent genres

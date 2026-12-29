@@ -27,7 +27,7 @@ fun ItemPoster(item: FindroidItem, direction: Direction, modifier: Modifier = Mo
         }
         Direction.VERTICAL -> {
             when (item) {
-                is FindroidEpisode -> imageUri = item.images.showPrimary
+                is FindroidEpisode -> imageUri = item.images.showPrimary ?: item.images.primary
             }
         }
     }

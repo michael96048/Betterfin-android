@@ -47,7 +47,7 @@ fun HomeCarouselItem(item: FindroidItem, onAction: (HomeAction) -> Unit) {
             },
     ) {
         AsyncImage(
-            model = item.images.backdrop,
+            model = item.images.backdrop ?: item.images.primary,
             placeholder = ColorPainter(MaterialTheme.colorScheme.surfaceContainer),
             contentDescription = null,
             contentScale = ContentScale.Crop,

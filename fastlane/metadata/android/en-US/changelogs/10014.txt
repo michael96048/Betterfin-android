@@ -1,0 +1,3 @@
+Betterfin v0.1.0-beta.14 for Android phones and tablets.
+
+- Aligns the player EN language label with the bottom of the speaker icon

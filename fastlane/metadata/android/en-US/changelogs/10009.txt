@@ -1,0 +1,8 @@
+Betterfin v0.1.0-beta.9 for Android phones and tablets.
+
+- Unified Continue Watching row with Next Up, sorted by last watched
+- Visible overflow menus with Mark as Played and Mark as Unplayed
+- Optional auto-send of sanitized error reports
+- Clearer download quality labels and authenticated transcoded downloads
+- Low Bandwidth Mode with cellular auto-enable
+- Larger default image cache

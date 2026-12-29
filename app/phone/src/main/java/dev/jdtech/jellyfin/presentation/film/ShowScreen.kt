@@ -48,6 +48,7 @@ import dev.jdtech.jellyfin.film.presentation.show.ShowState
 import dev.jdtech.jellyfin.film.presentation.show.ShowViewModel
 import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.presentation.film.components.ActorsRow
+import dev.jdtech.jellyfin.presentation.film.components.BetterfinDetailsExtras
 import dev.jdtech.jellyfin.presentation.film.components.Direction
 import dev.jdtech.jellyfin.presentation.film.components.InfoText
 import dev.jdtech.jellyfin.presentation.film.components.ItemButtonsBar
@@ -61,6 +62,7 @@ import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.presentation.utils.rememberSafePadding
 import dev.jdtech.jellyfin.utils.getShowDateString
 import java.util.UUID
+import kotlinx.coroutines.launch
 import org.jellyfin.sdk.model.api.BaseItemKind
 
 @Composable
@@ -71,9 +73,12 @@ fun ShowScreen(
     navigateToItem: (item: FindroidItem) -> Unit,
     navigateToPerson: (personId: UUID) -> Unit,
     viewModel: ShowViewModel = hiltViewModel(),
+    betterfinViewModel: dev.jdtech.jellyfin.presentation.betterfin.BetterfinViewModel =
+        hiltViewModel(),
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -100,6 +105,30 @@ fun ShowScreen(
                 is ShowAction.OnHomeClick -> navigateHome()
                 is ShowAction.NavigateToItem -> navigateToItem(action.item)
                 is ShowAction.NavigateToPerson -> navigateToPerson(action.personId)
+                is ShowAction.Shuffle -> {
+                    scope.launch {
+                        val ids =
+                            betterfinViewModel.libraryService.buildShowRandomQueue(showId).map {
+                                it.id
+                            }
+                        dev.jdtech.jellyfin.presentation.betterfin.startShufflePlayback(
+                            context,
+                            ids,
+                        )
+                    }
+                }
+                is ShowAction.ShuffleShows -> {
+                    scope.launch {
+                        val ids =
+                            betterfinViewModel.libraryService.buildShowShuffleQueue(showId).map {
+                                it.id
+                            }
+                        dev.jdtech.jellyfin.presentation.betterfin.startShufflePlayback(
+                            context,
+                            ids,
+                        )
+                    }
+                }
                 else -> Unit
             }
             viewModel.onAction(action)
@@ -204,7 +233,7 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
                             }
                         },
                         onTrailerClick = { uri -> onAction(ShowAction.PlayTrailer(uri)) },
-                        onDownloadClick = {},
+                        onDownloadClick = { _, _ -> },
                         onDownloadCancelClick = {},
                         onDownloadDeleteClick = {},
                         modifier = Modifier.fillMaxWidth(),
@@ -212,6 +241,43 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
                     )
                     Spacer(Modifier.height(MaterialTheme.spacings.small))
                     OverviewText(text = show.overview, maxCollapsedLines = 3)
+                    Spacer(Modifier.height(MaterialTheme.spacings.medium))
+                    BetterfinDetailsExtras(
+                        show = show,
+                        onPlayTrailer = { uri -> onAction(ShowAction.PlayTrailer(uri)) },
+                    )
+                    Spacer(Modifier.height(MaterialTheme.spacings.small))
+                    androidx.compose.foundation.layout.Row(
+                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small),
+                    ) {
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { onAction(ShowAction.Shuffle) },
+                        ) {
+                            Text(stringResource(CoreR.string.shuffle))
+                        }
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { onAction(ShowAction.ShuffleShows) },
+                        ) {
+                            Text(stringResource(CoreR.string.shuffle_shows))
+                        }
+                    }
+                    Spacer(Modifier.height(MaterialTheme.spacings.small))
+                    androidx.compose.material3.Text(
+                        text = stringResource(CoreR.string.shuffle_shows_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Spacer(Modifier.height(MaterialTheme.spacings.small))
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = { onAction(ShowAction.ResetForRewatch) },
+                    ) {
+                        Text(stringResource(CoreR.string.reset_series_rewatch))
+                    }
+                    Spacer(Modifier.height(MaterialTheme.spacings.small))
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = { onAction(ShowAction.RemoveFromNextUp) },
+                    ) {
+                        Text(stringResource(CoreR.string.remove_from_next_up))
+                    }
                     Spacer(Modifier.height(MaterialTheme.spacings.medium))
                     InfoText(
                         genres = show.genres,
@@ -270,6 +336,10 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
                                 item = season,
                                 direction = Direction.VERTICAL,
                                 onClick = { onAction(ShowAction.NavigateToItem(season)) },
+                                onMarkPlayed = { onAction(ShowAction.MarkSeasonPlayed(season.id)) },
+                                onMarkUnplayed = {
+                                    onAction(ShowAction.MarkSeasonUnplayed(season.id))
+                                },
                             )
                         }
                     }
@@ -294,7 +364,15 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
             hasHomeButton = true,
             onBackClick = { onAction(ShowAction.OnBackClick) },
             onHomeClick = { onAction(ShowAction.OnHomeClick) },
-        )
+        ) {
+            state.show?.let { show ->
+                dev.jdtech.jellyfin.presentation.film.components.ItemOverflowMenu(
+                    item = show,
+                    onMarkPlayed = { onAction(ShowAction.MarkAsPlayed) },
+                    onMarkUnplayed = { onAction(ShowAction.UnmarkAsPlayed) },
+                )
+            }
+        }
     }
 }
 

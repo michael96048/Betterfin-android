@@ -3,6 +3,8 @@ package dev.jdtech.jellyfin.film.presentation.movie
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.jdtech.jellyfin.betterfin.BetterfinLibraryService
+import dev.jdtech.jellyfin.betterfin.prefs.BetterfinLocalStore
 import dev.jdtech.jellyfin.film.domain.VideoMetadataParser
 import dev.jdtech.jellyfin.models.FindroidItemPerson
 import dev.jdtech.jellyfin.models.FindroidMovie
@@ -24,6 +26,8 @@ constructor(
     private val repository: JellyfinRepository,
     private val appPreferences: AppPreferences,
     private val videoMetadataParser: VideoMetadataParser,
+    private val betterfinLibraryService: BetterfinLibraryService,
+    private val betterfinLocalStore: BetterfinLocalStore,
 ) : ViewModel() {
     private val _state = MutableStateFlow(MovieState())
     val state = _state.asStateFlow()
@@ -48,6 +52,7 @@ constructor(
                         director = director,
                         writers = writers,
                         displayExtraInfo = displayExtraInfo,
+                        lowQuality = betterfinLibraryService.isLowQualityMovie(movie),
                     ),
                 )
             } catch (e: Exception) {
@@ -100,6 +105,15 @@ constructor(
             is MovieAction.UnmarkAsFavorite -> {
                 viewModelScope.launch {
                     repository.unmarkAsFavorite(movieId)
+                    loadMovie(movieId)
+                }
+            }
+            is MovieAction.RemindWhenUpgraded -> {
+                betterfinLocalStore.watchUpgrade(movieId.toString())
+            }
+            is MovieAction.RemoveFromContinueWatching -> {
+                viewModelScope.launch {
+                    betterfinLibraryService.hideFromContinueWatching(movieId)
                     loadMovie(movieId)
                 }
             }

@@ -1,0 +1,5 @@
+Betterfin v0.1.0-beta.11 for Android phones and tablets.
+
+- Faster Home startup with batched Continue Watching timestamps
+- Cached Recommended For You that refreshes in the background
+- Instant Mark as Watched and Mark as Unwatched on Home

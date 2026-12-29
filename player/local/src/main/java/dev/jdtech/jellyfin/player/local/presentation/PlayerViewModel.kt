@@ -13,10 +13,16 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.jdtech.jellyfin.betterfin.player.AudioTrackBadge
+import dev.jdtech.jellyfin.betterfin.prefs.BetterfinLocalStore
+import dev.jdtech.jellyfin.betterfin.quality.AutoQualityEngine
+import dev.jdtech.jellyfin.betterfin.quality.SessionBitrateStore
+import dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleSession
 import dev.jdtech.jellyfin.models.FindroidSegment
 import dev.jdtech.jellyfin.models.FindroidSegmentType
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
@@ -54,6 +60,7 @@ constructor(
     private val repository: JellyfinRepository,
     private val appPreferences: AppPreferences,
     private val savedStateHandle: SavedStateHandle,
+    private val betterfinLocalStore: BetterfinLocalStore,
 ) : ViewModel(), Player.Listener {
     val player: Player
 
@@ -66,6 +73,7 @@ constructor(
                 currentTrickplay = null,
                 currentChapters = emptyList(),
                 fileLoaded = false,
+                audioTrackBadge = "1",
             ),
         )
     val uiState = _uiState.asStateFlow()
@@ -80,6 +88,7 @@ constructor(
         val currentTrickplay: Trickplay?,
         val currentChapters: List<PlayerChapter>,
         val fileLoaded: Boolean,
+        val audioTrackBadge: String,
     )
 
     private var items: MutableList<PlayerItem> = mutableListOf()
@@ -101,6 +110,11 @@ constructor(
     var playbackSpeed: Float = 1f
 
     var isInPictureInPictureMode: Boolean = false
+
+    private var bufferingStartedAt = 0L
+    private var playbackStarted = false
+    private var autoQualityReloading = false
+    private val stallTimes = mutableListOf<Long>()
 
     init {
         segmentsSkipButton = appPreferences.getValue(appPreferences.playerMediaSegmentsSkipButton)
@@ -367,13 +381,19 @@ constructor(
                             )
                         }
 
+                        if (ShowShuffleSession.isActive()) {
+                            betterfinLocalStore.markShuffled(item.itemId.toString())
+                        }
                         repository.postPlaybackStart(item.itemId)
 
                         if (segmentsSkipButton || segmentsAutoSkip) {
                             getSegments(item.itemId)
                         }
 
-                        if (appPreferences.getValue(appPreferences.playerTrickplay)) {
+                        if (
+                            appPreferences.getValue(appPreferences.playerTrickplay) &&
+                                !dev.jdtech.jellyfin.betterfin.bandwidth.LowBandwidthStore.active
+                        ) {
                             getTrickplay(item)
                         }
 
@@ -431,6 +451,69 @@ constructor(
         }
     }
 
+    override fun onTracksChanged(tracks: Tracks) {
+        updateAudioTrackBadge()
+    }
+
+    fun updateAudioTrackBadge() {
+        val groups =
+            player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO && it.isSupported }
+        val selectedIndex = groups.indexOfFirst { it.isSelected }.takeIf { it >= 0 } ?: 0
+        val language = groups.getOrNull(selectedIndex)?.mediaTrackGroup?.getFormat(0)?.language
+        _uiState.update {
+            it.copy(audioTrackBadge = AudioTrackBadge.label(language, selectedIndex + 1))
+        }
+    }
+
+    fun applyPlaybackQuality(bitrateBps: Int?) {
+        SessionBitrateStore.setCap(bitrateBps)
+        reloadCurrentStream()
+    }
+
+    fun setAutoQualityEnabled(enabled: Boolean) {
+        appPreferences.setValue(appPreferences.autoQuality, enabled)
+    }
+
+    fun playbackStats(): String {
+        val videoGroup =
+            player.currentTracks.groups.firstOrNull {
+                it.type == C.TRACK_TYPE_VIDEO && it.isSelected
+            }
+        val audioGroup =
+            player.currentTracks.groups.firstOrNull {
+                it.type == C.TRACK_TYPE_AUDIO && it.isSelected
+            }
+        val format = videoGroup?.mediaTrackGroup?.getFormat(0)
+        val audio = audioGroup?.mediaTrackGroup?.getFormat(0)
+        return buildString {
+            appendLine("Title: ${_uiState.value.currentItemTitle}")
+            appendLine("Resolution: ${format?.width ?: 0}x${format?.height ?: 0}")
+            appendLine("Video codec: ${format?.codecs ?: format?.sampleMimeType ?: "unknown"}")
+            appendLine("Video bitrate: ${format?.bitrate ?: 0}")
+            appendLine("Audio codec: ${audio?.codecs ?: audio?.sampleMimeType ?: "unknown"}")
+            appendLine("Audio language: ${audio?.language ?: "unknown"}")
+            appendLine("Speed: ${playbackSpeed}x")
+            appendLine("Session cap: ${SessionBitrateStore.sessionMaxBitrateBps ?: "none"}")
+        }
+    }
+
+    private fun reloadCurrentStream() {
+        val position = player.currentPosition
+        val mediaId = player.currentMediaItem?.mediaId ?: return
+        viewModelScope.launch {
+            val item = items.firstOrNull { it.itemId.toString() == mediaId } ?: return@launch
+            val refreshed =
+                runCatching { repository.getMediaSources(item.itemId, true) }
+                    .getOrNull()
+                    ?.firstOrNull() ?: return@launch
+            val mediaItem = item.copy(mediaSourceUri = refreshed.path).toMediaItem()
+            player.replaceMediaItem(player.currentMediaItemIndex, mediaItem)
+            player.prepare()
+            player.seekTo(position)
+            player.play()
+        }
+    }
+
     override fun onPlaybackStateChanged(state: Int) {
         var stateString = "UNKNOWN_STATE             -"
         when (state) {
@@ -439,10 +522,14 @@ constructor(
             }
             ExoPlayer.STATE_BUFFERING -> {
                 stateString = "ExoPlayer.STATE_BUFFERING -"
+                onAutoQualityBuffering()
             }
             ExoPlayer.STATE_READY -> {
                 stateString = "ExoPlayer.STATE_READY     -"
                 _uiState.update { it.copy(fileLoaded = true) }
+                playbackStarted = true
+                autoQualityReloading = false
+                bufferingStartedAt = 0L
             }
             ExoPlayer.STATE_ENDED -> {
                 stateString = "ExoPlayer.STATE_ENDED     -"
@@ -455,7 +542,57 @@ constructor(
     override fun onCleared() {
         super.onCleared()
         Timber.d("Clearing Player ViewModel")
+        SessionBitrateStore.reset()
+        ShowShuffleSession.end()
         releasePlayer()
+    }
+
+    private fun onAutoQualityBuffering() {
+        if (!appPreferences.getValue(appPreferences.autoQuality)) return
+        if (bufferingStartedAt == 0L) {
+            bufferingStartedAt = System.currentTimeMillis()
+            if (playbackStarted) stallTimes += System.currentTimeMillis() / 1000
+        }
+        viewModelScope.launch {
+            delay(1_000)
+            evaluateAutoQuality()
+        }
+    }
+
+    private fun evaluateAutoQuality() {
+        if (bufferingStartedAt == 0L || autoQualityReloading) return
+        val bufferSeconds = ((System.currentTimeMillis() - bufferingStartedAt) / 1000L).toInt()
+        val stalls =
+            AutoQualityEngine.countRecentStalls(stallTimes, System.currentTimeMillis() / 1000)
+        val playing =
+            AutoQualityEngine.currentPlayingBitrateOrFallback(
+                streamBitrate = 0,
+                mediaBitrate = 0,
+                sessionCap = SessionBitrateStore.sessionMaxBitrateBps ?: 20_000_000,
+                allowFallback = true,
+            )
+        if (
+            !AutoQualityEngine.shouldStepDownForBuffering(
+                playbackStarted,
+                bufferSeconds,
+                stalls,
+                playing,
+                autoQualityReloading,
+            )
+        ) {
+            return
+        }
+        val next = SessionBitrateStore.stepDown(playing)
+        autoQualityReloading = true
+        bufferingStartedAt = 0L
+        Toast.makeText(
+                application,
+                application.getString(R.string.auto_quality_step_down),
+                Toast.LENGTH_SHORT,
+            )
+            .show()
+        Timber.i("Auto quality stepping down to $next bps")
+        reloadCurrentStream()
     }
 
     fun switchToTrack(trackType: @C.TrackType Int, index: Int) {

@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.presentation.film.components
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,12 +34,19 @@ import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 fun ItemCard(
     item: FindroidItem,
     direction: Direction,
     onClick: (FindroidItem) -> Unit,
     modifier: Modifier = Modifier,
     showSeriesName: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
+    preferSeriesPoster: Boolean = false,
+    onOverflowRemove: (() -> Unit)? = null,
+    onMarkPlayed: (() -> Unit)? = null,
+    onMarkUnplayed: (() -> Unit)? = null,
+    showOverflow: Boolean = true,
 ) {
     val width =
         when (direction) {
@@ -48,15 +58,23 @@ fun ItemCard(
             modifier
                 .width(width.dp)
                 .clip(MaterialTheme.shapes.small)
-                .clickable(onClick = { onClick(item) }),
+                .combinedClickable(
+                    onClick = { onClick(item) },
+                    onLongClick = onLongClick,
+                ),
     ) {
         Surface(shape = MaterialTheme.shapes.small) {
             Box {
-                ItemPoster(item = item, direction = direction)
+                ItemPoster(
+                    item = item,
+                    direction = direction,
+                    preferSeriesPoster = preferSeriesPoster,
+                )
                 Row(
                     modifier =
                         Modifier.align(Alignment.TopEnd).padding(MaterialTheme.spacings.small),
                     horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (item.isDownloaded()) DownloadedBadge()
                     if (item.played) PlayedBadge()
@@ -70,6 +88,24 @@ fun ItemCard(
                             Modifier.align(Alignment.BottomStart)
                                 .padding(MaterialTheme.spacings.small),
                     )
+                }
+                if (
+                    showOverflow &&
+                        (onMarkPlayed != null || onMarkUnplayed != null || onOverflowRemove != null)
+                ) {
+                    Box(
+                        modifier =
+                            Modifier.align(Alignment.BottomEnd)
+                                .padding(MaterialTheme.spacings.extraSmall),
+                    ) {
+                        ItemOverflowMenu(
+                            item = item,
+                            onMarkPlayed = onMarkPlayed,
+                            onMarkUnplayed = onMarkUnplayed,
+                            onRemoveFromContinueWatching = onOverflowRemove,
+                            large = true,
+                        )
+                    }
                 }
             }
         }

@@ -17,21 +17,30 @@ data class FindroidImages(
 
 fun BaseItemDto.toFindroidImages(jellyfinRepository: JellyfinRepository): FindroidImages {
     val baseUrl = Uri.parse(jellyfinRepository.getBaseUrl())
+    val lowBandwidth = dev.jdtech.jellyfin.betterfin.bandwidth.LowBandwidthStore.active
     val primary =
         imageTags?.get(ImageType.PRIMARY)?.let { tag ->
-            baseUrl
-                .buildUpon()
-                .appendEncodedPath("items/$id/Images/${ImageType.PRIMARY}")
-                .appendQueryParameter("tag", tag)
-                .build()
+            compressImageUri(
+                baseUrl
+                    .buildUpon()
+                    .appendEncodedPath("items/$id/Images/${ImageType.PRIMARY}")
+                    .appendQueryParameter("tag", tag)
+                    .build(),
+            )
         }
     val backdrop =
-        backdropImageTags?.firstOrNull()?.let { tag ->
-            baseUrl
-                .buildUpon()
-                .appendEncodedPath("items/$id/Images/${ImageType.BACKDROP}/0")
-                .appendQueryParameter("tag", tag)
-                .build()
+        if (lowBandwidth) {
+            null
+        } else {
+            backdropImageTags?.firstOrNull()?.let { tag ->
+                compressImageUri(
+                    baseUrl
+                        .buildUpon()
+                        .appendEncodedPath("items/$id/Images/${ImageType.BACKDROP}/0")
+                        .appendQueryParameter("tag", tag)
+                        .build(),
+                )
+            }
         }
     val logo =
         imageTags?.get(ImageType.LOGO)?.let { tag ->
@@ -42,19 +51,28 @@ fun BaseItemDto.toFindroidImages(jellyfinRepository: JellyfinRepository): Findro
                 .build()
         }
     val showPrimary = seriesPrimaryImageTag?.let { tag ->
-        baseUrl
-            .buildUpon()
-            .appendEncodedPath("items/$seriesId/Images/${ImageType.PRIMARY}")
-            .appendQueryParameter("tag", tag)
-            .build()
+        compressImageUri(
+            baseUrl
+                .buildUpon()
+                .appendEncodedPath("items/$seriesId/Images/${ImageType.PRIMARY}")
+                .appendQueryParameter("tag", tag)
+                .build(),
+        )
     }
-    val showBackdrop = seriesPrimaryImageTag?.let { tag ->
-        baseUrl
-            .buildUpon()
-            .appendEncodedPath("items/$seriesId/Images/${ImageType.BACKDROP}/0")
-            .appendQueryParameter("tag", tag)
-            .build()
-    }
+    val showBackdrop =
+        if (lowBandwidth) {
+            null
+        } else {
+            seriesPrimaryImageTag?.let { tag ->
+                compressImageUri(
+                    baseUrl
+                        .buildUpon()
+                        .appendEncodedPath("items/$seriesId/Images/${ImageType.BACKDROP}/0")
+                        .appendQueryParameter("tag", tag)
+                        .build(),
+                )
+            }
+        }
     val showLogo = seriesPrimaryImageTag?.let { tag ->
         baseUrl
             .buildUpon()
@@ -71,6 +89,20 @@ fun BaseItemDto.toFindroidImages(jellyfinRepository: JellyfinRepository): Findro
         showBackdrop = showBackdrop,
         showLogo = showLogo,
     )
+}
+
+private fun compressImageUri(uri: Uri): Uri {
+    if (!dev.jdtech.jellyfin.betterfin.bandwidth.LowBandwidthStore.active) return uri
+    return uri.buildUpon()
+        .appendQueryParameter(
+            "maxWidth",
+            dev.jdtech.jellyfin.betterfin.bandwidth.LowBandwidthStore.imageMaxWidth.toString(),
+        )
+        .appendQueryParameter(
+            "quality",
+            dev.jdtech.jellyfin.betterfin.bandwidth.LowBandwidthStore.imageQuality.toString(),
+        )
+        .build()
 }
 
 fun FindroidMovieDto.toLocalFindroidImages(itemId: UUID): FindroidImages {

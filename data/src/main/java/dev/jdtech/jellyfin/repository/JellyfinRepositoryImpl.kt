@@ -5,6 +5,8 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import dev.jdtech.jellyfin.api.JellyfinApi
+import dev.jdtech.jellyfin.betterfin.quality.SessionBitrateStore
+import dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleSession
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.models.FindroidCollection
 import dev.jdtech.jellyfin.models.FindroidEpisode
@@ -306,6 +308,8 @@ class JellyfinRepositoryImpl(
     override suspend fun getMediaSources(itemId: UUID, includePath: Boolean): List<FindroidSource> =
         withContext(Dispatchers.IO) {
             val sources = mutableListOf<FindroidSource>()
+            val sessionCap = SessionBitrateStore.sessionMaxBitrateBps
+            val streamingBitrate = SessionBitrateStore.apply(sessionCap ?: 1_000_000_000)
             sources.addAll(
                 jellyfinApi.mediaInfoApi
                     .getPostedPlaybackInfo(
@@ -315,19 +319,53 @@ class JellyfinRepositoryImpl(
                             deviceProfile =
                                 DeviceProfile(
                                     name = "Direct play all",
-                                    maxStaticBitrate = 1_000_000_000,
-                                    maxStreamingBitrate = 1_000_000_000,
+                                    maxStaticBitrate = streamingBitrate,
+                                    maxStreamingBitrate = streamingBitrate,
                                     codecProfiles = emptyList(),
                                     containerProfiles = emptyList(),
                                     directPlayProfiles = emptyList(),
-                                    transcodingProfiles = emptyList(),
+                                    transcodingProfiles =
+                                        if (sessionCap != null) {
+                                            listOf(
+                                                org.jellyfin.sdk.model.api.TranscodingProfile(
+                                                    container = "ts",
+                                                    type =
+                                                        org.jellyfin.sdk.model.api.DlnaProfileType
+                                                            .VIDEO,
+                                                    videoCodec = "h264",
+                                                    audioCodec = "aac",
+                                                    protocol =
+                                                        org.jellyfin.sdk.model.api
+                                                            .MediaStreamProtocol
+                                                            .HLS,
+                                                    estimateContentLength = false,
+                                                    enableMpegtsM2TsMode = false,
+                                                    transcodeSeekInfo =
+                                                        org.jellyfin.sdk.model.api.TranscodeSeekInfo
+                                                            .AUTO,
+                                                    copyTimestamps = false,
+                                                    context =
+                                                        org.jellyfin.sdk.model.api.EncodingContext
+                                                            .STREAMING,
+                                                    enableSubtitlesInManifest = false,
+                                                    maxAudioChannels = null,
+                                                    minSegments = 0,
+                                                    segmentLength = 0,
+                                                    breakOnNonKeyFrames = null,
+                                                    conditions = emptyList(),
+                                                    enableAudioVbrEncoding = true,
+                                                ),
+                                            )
+                                        } else {
+                                            emptyList()
+                                        },
                                     subtitleProfiles =
                                         listOf(
                                             SubtitleProfile("srt", SubtitleDeliveryMethod.EXTERNAL),
                                             SubtitleProfile("ass", SubtitleDeliveryMethod.EXTERNAL),
                                         ),
                                 ),
-                            maxStreamingBitrate = 1_000_000_000,
+                            maxStreamingBitrate = streamingBitrate,
                         ),
                     )
                     .content
@@ -338,14 +376,55 @@ class JellyfinRepositoryImpl(
             sources
         }
 
+    override suspend fun getDownloadUrl(
+        itemId: UUID,
+        mediaSourceId: String,
+        quality: dev.jdtech.jellyfin.betterfin.download.DownloadQuality,
+    ): String =
+        withContext(Dispatchers.IO) {
+            try {
+                val raw =
+                    if (!quality.transcodes) {
+                        jellyfinApi.libraryApi.getDownloadUrl(itemId)
+                    } else {
+                        jellyfinApi.videoApi.getVideoStreamByContainerUrl(
+                            itemId = itemId,
+                            container = "mp4",
+                            static = false,
+                            mediaSourceId = mediaSourceId,
+                            videoCodec = "h264",
+                            audioCodec = "aac",
+                            videoBitRate = quality.maxBitrate,
+                            maxWidth = quality.maxWidth,
+                            maxHeight = quality.maxHeight,
+                        )
+                    }
+                authenticateUrl(raw)
+            } catch (e: Exception) {
+                Timber.e(e)
+                getStreamUrl(itemId, mediaSourceId)
+            }
+        }
+
     override suspend fun getStreamUrl(itemId: UUID, mediaSourceId: String): String =
         withContext(Dispatchers.IO) {
             try {
-                jellyfinApi.videoApi.getVideoStreamUrl(
-                    itemId,
-                    static = true,
-                    mediaSourceId = mediaSourceId,
-                )
+                val sessionCap = SessionBitrateStore.sessionMaxBitrateBps
+                if (sessionCap != null) {
+                    jellyfinApi.videoApi.getVideoStreamUrl(
+                        itemId = itemId,
+                        static = false,
+                        mediaSourceId = mediaSourceId,
+                        videoCodec = "h264",
+                        audioCodec = "aac",
+                    )
+                } else {
+                    jellyfinApi.videoApi.getVideoStreamUrl(
+                        itemId,
+                        static = true,
+                        mediaSourceId = mediaSourceId,
+                    )
+                }
             } catch (e: Exception) {
                 Timber.e(e)
                 ""
@@ -418,6 +497,10 @@ class JellyfinRepositoryImpl(
     }
 
     override suspend fun postPlaybackStart(itemId: UUID) {
+        if (ShowShuffleSession.isActive()) {
+            Timber.d("Skipping playback start report during Show-Shuffle")
+            return
+        }
         Timber.d("Sending start $itemId")
         withContext(Dispatchers.IO) {
             jellyfinApi.sessionApi.reportPlaybackStart(
@@ -439,6 +522,10 @@ class JellyfinRepositoryImpl(
         positionTicks: Long,
         playedPercentage: Int,
     ) {
+        if (ShowShuffleSession.isActive()) {
+            Timber.d("Skipping playback stop report during Show-Shuffle")
+            return
+        }
         Timber.d("Sending stop $itemId")
         withContext(Dispatchers.IO) {
             when {
@@ -474,6 +561,9 @@ class JellyfinRepositoryImpl(
         positionTicks: Long,
         isPaused: Boolean,
     ) {
+        if (ShowShuffleSession.isActive()) {
+            return
+        }
         Timber.d("Posting progress of $itemId, position: $positionTicks")
         withContext(Dispatchers.IO) {
             database.setPlaybackPositionTicks(itemId, jellyfinApi.userId!!, positionTicks)
@@ -518,27 +608,29 @@ class JellyfinRepositoryImpl(
         }
     }
 
-    override suspend fun markAsPlayed(itemId: UUID) {
+    override suspend fun markAsPlayed(itemId: UUID): Boolean =
         withContext(Dispatchers.IO) {
             database.setPlayed(jellyfinApi.userId!!, itemId, true)
             try {
                 jellyfinApi.userDataApi.markPlayedItem(itemId)
+                true
             } catch (_: Exception) {
                 database.setUserDataToBeSynced(jellyfinApi.userId!!, itemId, true)
+                false
             }
         }
-    }
 
-    override suspend fun markAsUnplayed(itemId: UUID) {
+    override suspend fun markAsUnplayed(itemId: UUID): Boolean =
         withContext(Dispatchers.IO) {
             database.setPlayed(jellyfinApi.userId!!, itemId, false)
             try {
                 jellyfinApi.userDataApi.markUnplayedItem(itemId)
+                true
             } catch (_: Exception) {
                 database.setUserDataToBeSynced(jellyfinApi.userId!!, itemId, true)
+                false
             }
         }
-    }
 
     override fun getBaseUrl() = jellyfinApi.api.baseUrl.orEmpty()
 
@@ -575,4 +667,26 @@ class JellyfinRepositoryImpl(
     override fun getUserId(): UUID {
         return jellyfinApi.userId!!
     }
+
+    override fun getAccessToken(): String? = jellyfinApi.api.accessToken
+
+    private fun authenticateUrl(url: String): String {
+        val token = jellyfinApi.api.accessToken ?: return url
+        if (url.contains("api_key=")) return url
+        val separator = if (url.contains("?")) "&" else "?"
+        return "$url${separator}api_key=$token"
+    }
+
+    override suspend fun videoTranscodingAllowed(): Boolean =
+        withContext(Dispatchers.IO) {
+            try {
+                jellyfinApi.userApi
+                    .getCurrentUser()
+                    .content
+                    .policy
+                    ?.enableVideoPlaybackTranscoding != false
+            } catch (_: Exception) {
+                true
+            }
+        }
 }

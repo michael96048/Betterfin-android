@@ -1,0 +1,6 @@
+Betterfin v0.1.0-beta.13 for Android phones and tablets.
+
+- Fixes a cold-start crash when Home rows restore from on-device snapshots
+- Profile photos fall back to two-letter user initials
+- Aligns the player audio language badge with the audio icon
+- Adds Flaticon attribution for the audio icon

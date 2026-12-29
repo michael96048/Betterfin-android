@@ -17,6 +17,7 @@ import android.os.Process
 import android.util.Rational
 import android.view.SurfaceView
 import android.view.View
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
@@ -37,6 +38,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import dev.jdtech.jellyfin.databinding.ActivityPlayerBinding
 import dev.jdtech.jellyfin.player.local.presentation.PlayerEvents
 import dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel
+import dev.jdtech.jellyfin.presentation.player.PlaybackOptionsDialogFragment
 import dev.jdtech.jellyfin.presentation.player.SpeedSelectionDialogFragment
 import dev.jdtech.jellyfin.presentation.player.TrackSelectionDialogFragment
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
@@ -93,6 +95,15 @@ class PlayerActivity : BasePlayerActivity() {
         val itemId = UUID.fromString(intent.extras!!.getString("itemId"))
         val itemKind = intent.extras!!.getString("itemKind")
         val startFromBeginning = intent.extras!!.getBoolean("startFromBeginning")
+        if (intent.extras?.getBoolean("showShuffle") == true) {
+            val ids =
+                intent.extras?.getStringArrayList("shuffleIds")?.mapNotNull {
+                    runCatching { UUID.fromString(it) }.getOrNull()
+                } ?: emptyList()
+            dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleSession.begin(ids)
+        } else {
+            dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleSession.end()
+        }
 
         binding = ActivityPlayerBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -132,6 +143,8 @@ class PlayerActivity : BasePlayerActivity() {
         val videoNameTextView = binding.playerView.findViewById<TextView>(R.id.video_name)
 
         val audioButton = binding.playerView.findViewById<ImageButton>(R.id.btn_audio_track)
+        val audioBadge = binding.playerView.findViewById<TextView>(R.id.audio_track_badge)
+        val overflowButton = binding.playerView.findViewById<ImageButton>(R.id.btn_overflow)
         val subtitleButton = binding.playerView.findViewById<ImageButton>(R.id.btn_subtitle)
         val speedButton = binding.playerView.findViewById<ImageButton>(R.id.btn_speed)
         skipSegmentButton = binding.playerView.findViewById(R.id.btn_skip_segment)
@@ -147,6 +160,7 @@ class PlayerActivity : BasePlayerActivity() {
                         uiState.apply {
                             // Title
                             videoNameTextView.text = currentItemTitle
+                            audioBadge.text = audioTrackBadge
 
                             // Media segment
                             currentSegment?.let { segment ->
@@ -207,6 +221,8 @@ class PlayerActivity : BasePlayerActivity() {
                                 subtitleButton.imageAlpha = 255
                                 speedButton.isEnabled = true
                                 speedButton.imageAlpha = 255
+                                overflowButton.isEnabled = true
+                                overflowButton.imageAlpha = 255
                                 pipButton.isEnabled = true
                                 pipButton.imageAlpha = 255
                             }
@@ -270,6 +286,9 @@ class PlayerActivity : BasePlayerActivity() {
         speedButton.isEnabled = false
         speedButton.imageAlpha = 75
 
+        overflowButton.isEnabled = false
+        overflowButton.imageAlpha = 75
+
         if (isPipSupported) {
             pipButton.isEnabled = false
             pipButton.imageAlpha = 75
@@ -283,6 +302,12 @@ class PlayerActivity : BasePlayerActivity() {
             TrackSelectionDialogFragment(C.TRACK_TYPE_AUDIO, viewModel)
                 .show(supportFragmentManager, "trackselectiondialog")
         }
+        audioBadge.setOnClickListener {
+            if (audioButton.isEnabled) {
+                audioButton.performClick()
+            }
+        }
+        alignAudioLanguageLabel(audioButton, audioBadge)
 
         val exoPlayerControlView = findViewById<FrameLayout>(R.id.player_controls)
         val lockedLayout = findViewById<FrameLayout>(R.id.locked_player_view)
@@ -309,6 +334,16 @@ class PlayerActivity : BasePlayerActivity() {
         speedButton.setOnClickListener {
             SpeedSelectionDialogFragment(viewModel)
                 .show(supportFragmentManager, "speedselectiondialog")
+        }
+
+        overflowButton.setOnClickListener {
+            PlaybackOptionsDialogFragment(
+                    viewModel = viewModel,
+                    appPreferences = appPreferences,
+                    playerView = binding.playerView,
+                    onLock = { lockButton.performClick() },
+                )
+                .show(supportFragmentManager, "playbackoptionsdialog")
         }
 
         pipButton.setOnClickListener { pictureInPicture() }
@@ -469,5 +504,44 @@ class PlayerActivity : BasePlayerActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * Pins the language label baseline to the visual bottom of the speaker glyph. ic_speaker_waves
+     * draws that glyph down to y=20 in a 24 viewport, so aligning to the ImageButton bounds would
+     * leave the label too low.
+     */
+    private fun alignAudioLanguageLabel(button: ImageButton, badge: TextView) {
+        val align = {
+            if (button.height > 0 && badge.height > 0 && badge.baseline >= 0) {
+                val drawable = button.drawable
+                val iconHeight =
+                    drawable?.intrinsicHeight?.takeIf { it > 0 }
+                        ?: (button.height - button.paddingTop - button.paddingBottom)
+                val contentHeight = button.height - button.paddingTop - button.paddingBottom
+                val iconTop = button.paddingTop + (contentHeight - iconHeight) / 2f
+                val glyphBottom = iconTop + iconHeight * SPEAKER_GLYPH_BOTTOM_FRACTION
+
+                val buttonLoc = IntArray(2)
+                val badgeLoc = IntArray(2)
+                button.getLocationOnScreen(buttonLoc)
+                badge.getLocationOnScreen(badgeLoc)
+                val glyphBottomOnScreen = buttonLoc[1] + glyphBottom
+                val textBottomOnScreen = badgeLoc[1] + badge.baseline
+                val delta = glyphBottomOnScreen - textBottomOnScreen
+                if (kotlin.math.abs(delta) > 0.5f) {
+                    badge.translationY += delta
+                }
+            }
+        }
+        button.viewTreeObserver.addOnGlobalLayoutListener(
+            ViewTreeObserver.OnGlobalLayoutListener { align() },
+        )
+        badge.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> align() }
+    }
+
+    companion object {
+        // ic_speaker_waves viewport is 24; the lowest path point is y=20.
+        private const val SPEAKER_GLYPH_BOTTOM_FRACTION = 20f / 24f
     }
 }

@@ -124,11 +124,7 @@ class JellyfinRepositoryOfflineImpl(
                 database
                     .searchShows(appPreferences.getValue(appPreferences.currentServer)!!, query)
                     .map { it.toFindroidShow(database, jellyfinApi.userId!!) }
-            val episodes =
-                database
-                    .searchEpisodes(appPreferences.getValue(appPreferences.currentServer)!!, query)
-                    .map { it.toFindroidEpisode(database, jellyfinApi.userId!!) }
-            movies + shows + episodes
+            movies + shows
         }
     }
 
@@ -212,6 +208,14 @@ class JellyfinRepositoryOfflineImpl(
         TODO("Not yet implemented")
     }
 
+    override suspend fun getDownloadUrl(
+        itemId: UUID,
+        mediaSourceId: String,
+        quality: dev.jdtech.jellyfin.betterfin.download.DownloadQuality,
+    ): String {
+        TODO("Not yet implemented")
+    }
+
     override suspend fun getSegments(itemId: UUID): List<FindroidSegment> =
         withContext(Dispatchers.IO) { database.getSegments(itemId).map { it.toFindroidSegment() } }
 
@@ -280,20 +284,20 @@ class JellyfinRepositoryOfflineImpl(
         }
     }
 
-    override suspend fun markAsPlayed(itemId: UUID) {
+    override suspend fun markAsPlayed(itemId: UUID): Boolean =
         withContext(Dispatchers.IO) {
             database.setPlayed(jellyfinApi.userId!!, itemId, true)
             database.setPlaybackPositionTicks(itemId, jellyfinApi.userId!!, 0)
             database.setUserDataToBeSynced(jellyfinApi.userId!!, itemId, true)
+            true
         }
-    }
 
-    override suspend fun markAsUnplayed(itemId: UUID) {
+    override suspend fun markAsUnplayed(itemId: UUID): Boolean =
         withContext(Dispatchers.IO) {
             database.setPlayed(jellyfinApi.userId!!, itemId, false)
             database.setUserDataToBeSynced(jellyfinApi.userId!!, itemId, true)
+            true
         }
-    }
 
     override fun getBaseUrl(): String {
         return ""
@@ -326,4 +330,8 @@ class JellyfinRepositoryOfflineImpl(
     override fun getUserId(): UUID {
         return jellyfinApi.userId!!
     }
+
+    override fun getAccessToken(): String? = jellyfinApi.api.accessToken
+
+    override suspend fun videoTranscodingAllowed(): Boolean = false
 }

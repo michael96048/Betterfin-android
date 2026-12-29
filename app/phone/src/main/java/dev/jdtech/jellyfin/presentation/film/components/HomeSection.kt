@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.film.presentation.home.HomeAction
+import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.models.HomeSection
 import dev.jdtech.jellyfin.presentation.theme.spacings
 
@@ -26,6 +27,12 @@ fun HomeSection(
     itemsPadding: PaddingValues,
     onAction: (HomeAction) -> Unit,
     modifier: Modifier = Modifier,
+    onRemove: ((FindroidItem) -> Unit)? = null,
+    onLongPressRemove: ((FindroidItem) -> Unit)? = null,
+    direction: Direction = Direction.HORIZONTAL,
+    preferSeriesPoster: Boolean = false,
+    onMarkPlayed: ((FindroidItem) -> Unit)? = null,
+    onMarkUnplayed: ((FindroidItem) -> Unit)? = null,
 ) {
     Column(modifier = modifier) {
         Box(modifier = Modifier.fillMaxWidth().height(42.dp).padding(itemsPadding)) {
@@ -43,8 +50,13 @@ fun HomeSection(
             items(section.items, key = { it.id }) { item ->
                 ItemCard(
                     item = item,
-                    direction = Direction.HORIZONTAL,
+                    direction = direction,
+                    preferSeriesPoster = preferSeriesPoster,
                     onClick = { onAction(HomeAction.OnItemClick(item)) },
+                    onLongClick = onLongPressRemove?.let { remove -> { remove(item) } },
+                    onOverflowRemove = onRemove?.let { remove -> { remove(item) } },
+                    onMarkPlayed = onMarkPlayed?.let { mark -> { mark(item) } },
+                    onMarkUnplayed = onMarkUnplayed?.let { mark -> { mark(item) } },
                 )
             }
         }

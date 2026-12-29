@@ -24,6 +24,7 @@ fun HomeSection(
     itemsPadding: PaddingValues,
     onAction: (HomeAction) -> Unit,
     modifier: Modifier = Modifier,
+    direction: Direction = Direction.HORIZONTAL,
 ) {
     Column(modifier = modifier) {
         Text(
@@ -39,7 +40,7 @@ fun HomeSection(
             items(section.items, key = { it.id }) { item ->
                 ItemCard(
                     item = item,
-                    direction = Direction.HORIZONTAL,
+                    direction = direction,
                     onClick = { onAction(HomeAction.OnItemClick(it)) },
                 )
             }

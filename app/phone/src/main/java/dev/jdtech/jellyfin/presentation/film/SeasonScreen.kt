@@ -50,6 +50,7 @@ import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.presentation.utils.rememberSafePadding
 import java.util.UUID
+import kotlinx.coroutines.launch
 import org.jellyfin.sdk.model.api.BaseItemKind
 
 @Composable
@@ -60,8 +61,11 @@ fun SeasonScreen(
     navigateToItem: (item: FindroidItem) -> Unit,
     navigateToSeries: (seriesId: UUID) -> Unit,
     viewModel: SeasonViewModel = hiltViewModel(),
+    betterfinViewModel: dev.jdtech.jellyfin.presentation.betterfin.BetterfinViewModel =
+        hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(true) { viewModel.loadSeason(seasonId = seasonId) }
@@ -80,6 +84,22 @@ fun SeasonScreen(
                 is SeasonAction.OnHomeClick -> navigateHome()
                 is SeasonAction.NavigateToItem -> navigateToItem(action.item)
                 is SeasonAction.NavigateToSeries -> navigateToSeries(action.seriesId)
+                is SeasonAction.Shuffle,
+                is SeasonAction.ShuffleShows -> {
+                    val season = state.season
+                    if (season != null) {
+                        scope.launch {
+                            val ids =
+                                betterfinViewModel.libraryService
+                                    .buildSeasonShuffleQueue(season.seriesId, season.id)
+                                    .map { it.id }
+                            dev.jdtech.jellyfin.presentation.betterfin.startShufflePlayback(
+                                context,
+                                ids,
+                            )
+                        }
+                    }
+                }
                 else -> Unit
             }
             viewModel.onAction(action)
@@ -159,18 +179,44 @@ private fun SeasonScreenLayout(state: SeasonState, onAction: (SeasonAction) -> U
                             }
                         },
                         onTrailerClick = {},
-                        onDownloadClick = {},
+                        onDownloadClick = { _, _ -> },
                         onDownloadCancelClick = {},
                         onDownloadDeleteClick = {},
                         modifier =
                             Modifier.padding(start = paddingStart, end = paddingEnd).fillMaxWidth(),
                         canPlay = state.episodes.isNotEmpty(),
                     )
+                    Spacer(Modifier.height(MaterialTheme.spacings.small))
+                    androidx.compose.foundation.layout.Row(
+                        modifier = Modifier.padding(start = paddingStart, end = paddingEnd),
+                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small),
+                    ) {
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { onAction(SeasonAction.Shuffle) },
+                        ) {
+                            Text(
+                                androidx.compose.ui.res.stringResource(
+                                    dev.jdtech.jellyfin.core.R.string.shuffle,
+                                ),
+                            )
+                        }
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { onAction(SeasonAction.ShuffleShows) },
+                        ) {
+                            Text(
+                                androidx.compose.ui.res.stringResource(
+                                    dev.jdtech.jellyfin.core.R.string.shuffle_shows,
+                                ),
+                            )
+                        }
+                    }
                 }
                 items(items = state.episodes, key = { episode -> episode.id }) { episode ->
                     EpisodeCard(
                         episode = episode,
                         onClick = { onAction(SeasonAction.NavigateToItem(episode)) },
+                        onMarkPlayed = { onAction(SeasonAction.MarkEpisodePlayed(episode.id)) },
+                        onMarkUnplayed = { onAction(SeasonAction.MarkEpisodeUnplayed(episode.id)) },
                         modifier = Modifier.padding(start = paddingStart, end = paddingEnd),
                     )
                 }
@@ -183,6 +229,13 @@ private fun SeasonScreenLayout(state: SeasonState, onAction: (SeasonAction) -> U
             onBackClick = { onAction(SeasonAction.OnBackClick) },
             onHomeClick = { onAction(SeasonAction.OnHomeClick) },
         ) {
+            state.season?.let { season ->
+                dev.jdtech.jellyfin.presentation.film.components.ItemOverflowMenu(
+                    item = season,
+                    onMarkPlayed = { onAction(SeasonAction.MarkAsPlayed) },
+                    onMarkUnplayed = { onAction(SeasonAction.UnmarkAsPlayed) },
+                )
+            }
             Spacer(modifier = Modifier.width(4.dp))
             state.season?.let { season ->
                 Button(

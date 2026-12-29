@@ -23,7 +23,14 @@ class AppPreferences @Inject constructor(val sharedPreferences: SharedPreference
     val homeContinueWatching = Preference<Boolean>("home_continue_watching", true)
     val homeNextUp = Preference<Boolean>("home_next_up", true)
     val homeLatest = Preference<Boolean>("home_latest", true)
+    val homeRecommended = Preference<Boolean>("home_recommended", true)
     val displayExtraInfo = Preference("pref_display_extra_info", false)
+    val autoQuality = Preference("pref_auto_quality", true)
+    val whoWatching = Preference("pref_who_watching", true)
+    val autoSendErrorReports = Preference("pref_auto_send_error_reports", true)
+    val lowBandwidthMode = Preference("pref_low_bandwidth_mode", false)
+    val lowBandwidthBitrate = Preference<String?>("pref_low_bandwidth_bitrate", "1500000")
+    val lowBandwidthCellular = Preference("pref_low_bandwidth_cellular", false)
 
     // Player
     val playerBackend = Preference("pref_player_backend", "exoplayer")
@@ -96,7 +103,7 @@ class AppPreferences @Inject constructor(val sharedPreferences: SharedPreference
 
     // Cache
     val imageCache = Preference("pref_image_cache", true)
-    val imageCacheSize = Preference("pref_image_cache_size", 20)
+    val imageCacheSize = Preference("pref_image_cache_size", 250)
 
     // Sorting
     val sortBy = Preference("pref_sort_by", "SortName")

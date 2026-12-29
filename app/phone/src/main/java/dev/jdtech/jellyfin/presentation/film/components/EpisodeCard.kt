@@ -32,7 +32,13 @@ import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 
 @Composable
-fun EpisodeCard(episode: FindroidEpisode, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun EpisodeCard(
+    episode: FindroidEpisode,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onMarkPlayed: (() -> Unit)? = null,
+    onMarkUnplayed: (() -> Unit)? = null,
+) {
     val backgroundColor = MaterialTheme.colorScheme.background
 
     Row(
@@ -55,6 +61,17 @@ fun EpisodeCard(episode: FindroidEpisode, onClick: () -> Unit, modifier: Modifie
             ) {
                 if (episode.isDownloaded()) DownloadedBadge()
                 if (episode.played) PlayedBadge()
+            }
+            Box(
+                modifier =
+                    Modifier.align(Alignment.BottomEnd).padding(MaterialTheme.spacings.extraSmall),
+            ) {
+                ItemOverflowMenu(
+                    item = episode,
+                    onMarkPlayed = onMarkPlayed,
+                    onMarkUnplayed = onMarkUnplayed,
+                    large = true,
+                )
             }
         }
         Spacer(Modifier.width(MaterialTheme.spacings.default / 2))

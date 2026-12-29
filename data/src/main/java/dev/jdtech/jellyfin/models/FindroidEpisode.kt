@@ -35,6 +35,7 @@ data class FindroidEpisode(
     override val images: FindroidImages,
     override val chapters: List<FindroidChapter>,
     override val trickplayInfo: Map<String, FindroidTrickplayInfo>?,
+    override val lastPlayedEpochMs: Long = 0L,
 ) : FindroidItem, FindroidSources
 
 suspend fun BaseItemDto.toFindroidEpisode(
@@ -62,6 +63,7 @@ suspend fun BaseItemDto.toFindroidEpisode(
             canDownload = canDownload == true,
             runtimeTicks = runTimeTicks ?: 0,
             playbackPositionTicks = userData?.playbackPositionTicks ?: 0L,
+            lastPlayedEpochMs = userData?.lastPlayedDate.toEpochMs(),
             premiereDate = premiereDate,
             seriesId = seriesId!!,
             seriesName = seriesName.orEmpty(),

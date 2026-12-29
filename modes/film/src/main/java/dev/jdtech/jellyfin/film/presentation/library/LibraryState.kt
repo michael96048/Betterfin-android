@@ -13,4 +13,7 @@ data class LibraryState(
     val sortOrder: SortOrder = SortOrder.ASCENDING,
     val isLoading: Boolean = false,
     val error: Exception? = null,
+    val genres: List<String> = emptyList(),
+    val selectedGenre: String? = null,
+    val genreItems: List<FindroidItem> = emptyList(),
 )

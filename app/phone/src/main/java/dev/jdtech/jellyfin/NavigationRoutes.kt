@@ -51,3 +51,11 @@ data class CollectionRoute(val collectionId: String, val collectionName: String)
 @Serializable data class SettingsFileEditRoute(val filePath: String) : NavKey
 
 @Serializable data object AboutRoute : NavKey
+
+@Serializable data object FeedbackRoute : NavKey
+
+@Serializable data object HomeRowsRoute : NavKey
+
+@Serializable data object PlaylistsRoute : NavKey
+
+@Serializable data object UnlockRoute : NavKey

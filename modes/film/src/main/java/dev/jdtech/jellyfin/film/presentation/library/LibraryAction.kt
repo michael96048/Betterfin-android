@@ -10,4 +10,12 @@ sealed interface LibraryAction {
     data object OnBackClick : LibraryAction
 
     data class ChangeSorting(val sortBy: SortBy, val sortOrder: SortOrder) : LibraryAction
+
+    data class SelectGenre(val genre: String?) : LibraryAction
+
+    data object ShuffleShows : LibraryAction
+
+    data class MarkPlayed(val item: FindroidItem) : LibraryAction
+
+    data class MarkUnplayed(val item: FindroidItem) : LibraryAction
 }

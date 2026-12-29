@@ -22,4 +22,5 @@
     <string name="player_controls_skip_preview">Skip preview</string>
     <string name="player_controls_skip_commercial">Skip commercial</string>
     <string name="player_controls_skip_unknown">Skip</string>
+    <string name="auto_quality_step_down">Quality lowered to keep playback smooth</string>
 </resources>

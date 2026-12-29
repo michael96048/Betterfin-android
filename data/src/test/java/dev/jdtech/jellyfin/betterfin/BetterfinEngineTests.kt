@@ -1,0 +1,139 @@
+package dev.jdtech.jellyfin.betterfin
+
+import dev.jdtech.jellyfin.betterfin.download.DownloadQuality
+import dev.jdtech.jellyfin.betterfin.errors.ErrorReportSanitizer
+import dev.jdtech.jellyfin.betterfin.genre.GenreFilter
+import dev.jdtech.jellyfin.betterfin.player.AudioTrackBadge
+import dev.jdtech.jellyfin.betterfin.profile.UserInitials
+import dev.jdtech.jellyfin.betterfin.quality.AutoQualityEngine
+import dev.jdtech.jellyfin.betterfin.quality.LowQualityDetector
+import dev.jdtech.jellyfin.betterfin.search.SearchMatcher
+import dev.jdtech.jellyfin.betterfin.showshuffle.ShowShuffleEngine
+import dev.jdtech.jellyfin.betterfin.showshuffle.ShuffleEpisode
+import dev.jdtech.jellyfin.betterfin.trial.UnlockCode
+import dev.jdtech.jellyfin.betterfin.watch.WatchEpisode
+import dev.jdtech.jellyfin.betterfin.watch.WatchStateEngine
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BetterfinEngineTests {
+    @Test
+    fun searchIgnoresApostrophes() {
+        assertTrue(SearchMatcher.searchTitleMatches("bobs burgers", "Bob's Burgers"))
+        assertEquals("bob burgers", SearchMatcher.normalizeSearchText("Bob's Burgers"))
+    }
+
+    @Test
+    fun searchToleratesMinorMisspellings() {
+        assertTrue(SearchMatcher.searchTitleMatches("bob burger", "Bob's Burgers"))
+        assertFalse(SearchMatcher.searchTitleMatches("planet earth", "Bob's Burgers"))
+    }
+
+    @Test
+    fun jumpPromptDetectsOutOfOrderEpisodes() {
+        val episodes =
+            listOf(
+                WatchEpisode("a", 1, 1, played = true, playbackPositionTicks = 0),
+                WatchEpisode("b", 1, 2, played = false, playbackPositionTicks = 100),
+                WatchEpisode("c", 1, 3, played = false, playbackPositionTicks = 0),
+                WatchEpisode("d", 1, 4, played = false, playbackPositionTicks = 0),
+            )
+        val jump = WatchStateEngine.detectEpisodeJump(episodes, "d")
+        assertTrue(jump.shouldPrompt)
+        assertEquals("forward", jump.direction)
+    }
+
+    @Test
+    fun shuffleSkipsSpecialsAndKeepsEqualShowOddsInputs() {
+        val episodes =
+            listOf(
+                ShuffleEpisode("s0", "show", 0, 0),
+                ShuffleEpisode("e1", "show", 1, 0),
+            )
+        val eligible = ShowShuffleEngine.eligibleEpisodesForShow(episodes, nowEpochSeconds = 1_000)
+        assertEquals(listOf("e1"), eligible.map { it.id })
+    }
+
+    @Test
+    fun autoQualityStepsDownTheLadder() {
+        assertEquals(10_000_000, AutoQualityEngine.nextAutoQualityBitrate(20_000_000))
+        assertTrue(
+            AutoQualityEngine.shouldStepDownForBuffering(
+                playbackStarted = true,
+                bufferSeconds = 6,
+                stallsInWindow = 0,
+                streamBitrate = 10_000_000,
+                reloading = false,
+            ),
+        )
+    }
+
+    @Test
+    fun camTokensAreDetected() {
+        assertTrue(LowQualityDetector.containsLowQualityToken("Movie.HDCAM.mkv"))
+        assertFalse(LowQualityDetector.containsLowQualityToken("Movie.BluRay.mkv"))
+    }
+
+    @Test
+    fun animeIsDistinctFromAnimation() {
+        assertTrue(GenreFilter.isAnime(listOf("Anime"), emptyList()))
+        assertFalse(
+            GenreFilter.matchesSelectedGenre(
+                selectedGenre = "Animation",
+                genres = listOf("Animation", "Anime"),
+                tags = emptyList(),
+            ),
+        )
+        assertTrue(
+            GenreFilter.matchesSelectedGenre(
+                selectedGenre = "Anime",
+                genres = listOf("Animation"),
+                tags = listOf("anime"),
+            ),
+        )
+    }
+
+    @Test
+    fun unlockCodesMustMatchFriendsAndFamilyFormat() {
+        assertTrue(UnlockCode.isWellFormed("BF-ABCD-1234"))
+        assertFalse(UnlockCode.isWellFormed("bad-code"))
+    }
+
+    @Test
+    fun audioTrackBadgeMapsLanguageCodes() {
+        assertEquals("EN", AudioTrackBadge.label("eng", 1))
+        assertEquals("JP", AudioTrackBadge.label("jpn", 2))
+        assertEquals("SP", AudioTrackBadge.label("spa", 3))
+        assertEquals("FR", AudioTrackBadge.label("fre", 4))
+        assertEquals("2", AudioTrackBadge.label(null, 2))
+    }
+
+    @Test
+    fun downloadQualityEstimatesTranscodedSize() {
+        val runtimeTicks = 3_600L * 10_000_000L
+        assertEquals(3_600_000_000L, DownloadQuality.P1080_HIGH.estimatedSizeBytes(runtimeTicks, 0))
+        assertEquals(1234L, DownloadQuality.ORIGINAL.estimatedSizeBytes(runtimeTicks, 1234L))
+    }
+
+    @Test
+    fun errorReportsStripUrlsTokensAndIds() {
+        val sanitized =
+            ErrorReportSanitizer.sanitize(
+                "Failed https://example.invalid/Items token=abc123 user=alice 192.168.1.9",
+            )
+        assertFalse(sanitized.contains("https://"))
+        assertFalse(sanitized.contains("192.168.1.9"))
+        assertTrue(sanitized.contains("[redacted-url]"))
+    }
+
+    @Test
+    fun userInitialsFollowNameRules() {
+        assertEquals("AL", UserInitials.from("Alex Lee"))
+        assertEquals("SU", UserInitials.from("SampleUser"))
+        assertEquals("AL", UserInitials.from("Alex"))
+        assertEquals("?", UserInitials.from(" "))
+        assertEquals("?", UserInitials.from(null))
+    }
+}

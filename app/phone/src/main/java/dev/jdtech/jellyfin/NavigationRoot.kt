@@ -48,6 +48,10 @@ import dev.jdtech.jellyfin.models.FindroidSeason
 import dev.jdtech.jellyfin.models.FindroidShow
 import dev.jdtech.jellyfin.navigation.navigateOrReuse
 import dev.jdtech.jellyfin.navigation.resumedAction
+import dev.jdtech.jellyfin.presentation.betterfin.BetterfinViewModel
+import dev.jdtech.jellyfin.presentation.betterfin.FeedbackScreen
+import dev.jdtech.jellyfin.presentation.betterfin.HomeRowsScreen
+import dev.jdtech.jellyfin.presentation.betterfin.PlaylistsScreen
 import dev.jdtech.jellyfin.presentation.film.CollectionScreen
 import dev.jdtech.jellyfin.presentation.film.DownloadsScreen
 import dev.jdtech.jellyfin.presentation.film.EpisodeScreen
@@ -581,6 +585,9 @@ private fun EntryProviderScope<NavKey>.mainEntries(
             navigateToServers = dropUnlessResumed { navigator.navigate(ServersRoute) },
             navigateToUsers = dropUnlessResumed { navigator.navigate(UsersRoute) },
             navigateToAbout = dropUnlessResumed { navigator.navigate(AboutRoute) },
+            navigateToFeedback = dropUnlessResumed { navigator.navigate(FeedbackRoute) },
+            navigateToHomeRows = dropUnlessResumed { navigator.navigate(HomeRowsRoute) },
+            navigateToPlaylists = dropUnlessResumed { navigator.navigate(PlaylistsRoute) },
             navigateBack = dropUnlessResumed { navigator.goBack() },
         )
     }
@@ -591,6 +598,46 @@ private fun EntryProviderScope<NavKey>.mainEntries(
         )
     }
     entry<AboutRoute> { AboutScreen(navigateBack = dropUnlessResumed { navigator.goBack() }) }
+    entry<FeedbackRoute> {
+        val betterfinViewModel: BetterfinViewModel = hiltViewModel()
+        FeedbackScreen(
+            api = betterfinViewModel.api,
+            localStore = betterfinViewModel.localStore,
+            navigateBack = dropUnlessResumed { navigator.goBack() },
+        )
+    }
+    entry<HomeRowsRoute> {
+        val betterfinViewModel: BetterfinViewModel = hiltViewModel()
+        HomeRowsScreen(
+            localStore = betterfinViewModel.localStore,
+            navigateBack = dropUnlessResumed { navigator.goBack() },
+        )
+    }
+    entry<PlaylistsRoute> {
+        val betterfinViewModel: BetterfinViewModel = hiltViewModel()
+        val context = androidx.compose.ui.platform.LocalContext.current
+        PlaylistsScreen(
+            service = betterfinViewModel.libraryService,
+            onShuffle = { ids ->
+                if (ids.isNotEmpty()) {
+                    val intent = android.content.Intent(context, PlayerActivity::class.java)
+                    intent.putExtra("itemId", ids.first().toString())
+                    intent.putExtra(
+                        "itemKind",
+                        org.jellyfin.sdk.model.api.BaseItemKind.EPISODE.serialName,
+                    )
+                    intent.putExtra("startFromBeginning", true)
+                    intent.putExtra("showShuffle", true)
+                    intent.putStringArrayListExtra(
+                        "shuffleIds",
+                        ArrayList(ids.map { it.toString() }),
+                    )
+                    context.startActivity(intent)
+                }
+            },
+            navigateBack = dropUnlessResumed { navigator.goBack() },
+        )
+    }
 }
 
 private fun navigateToItem(navigator: Navigator, item: FindroidItem) {

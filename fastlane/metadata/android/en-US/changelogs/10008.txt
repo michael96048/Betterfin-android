@@ -1,0 +1,10 @@
+Betterfin v0.1.0-beta.8 for Android phones and tablets.
+
+- Matched the launcher icon to the Roku Chrome blue horizon fin artwork
+- Next Up cards now use series and movie cover art
+- Home loads sections in parallel and survives slow library timeouts
+- Clearer Feedback Problem/Feature chips
+- Confirm before removing Continue Watching, with a Home card overflow menu
+- Shuffle stays on shows, seasons, and playlists
+- Player audio language badge and overflow playback options
+- Download quality picker with server-side transcoding

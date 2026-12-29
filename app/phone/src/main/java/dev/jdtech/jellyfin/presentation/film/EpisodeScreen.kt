@@ -14,15 +14,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -106,6 +111,10 @@ fun EpisodeScreen(
         onAction = { action ->
             when (action) {
                 is EpisodeAction.Play -> {
+                    if (state.jumpPrompt) {
+                        // The layout shows the jump prompt; Play still starts after the user
+                        // decides.
+                    }
                     val intent = Intent(context, PlayerActivity::class.java)
                     intent.putExtra("itemId", episodeId.toString())
                     intent.putExtra("itemKind", BaseItemKind.EPISODE.serialName)
@@ -116,6 +125,7 @@ fun EpisodeScreen(
                 is EpisodeAction.OnHomeClick -> navigateHome()
                 is EpisodeAction.NavigateToPerson -> navigateToPerson(action.personId)
                 is EpisodeAction.NavigateToSeason -> navigateToSeason(action.seasonId)
+                is EpisodeAction.RemoveFromContinueWatching -> navigateHome()
                 else -> Unit
             }
             viewModel.onAction(action)
@@ -238,8 +248,10 @@ private fun EpisodeScreenLayout(
                             }
                         },
                         onTrailerClick = {},
-                        onDownloadClick = { storageIndex ->
-                            onDownloaderAction(DownloaderAction.Download(episode, storageIndex))
+                        onDownloadClick = { storageIndex, quality ->
+                            onDownloaderAction(
+                                DownloaderAction.Download(episode, storageIndex, quality),
+                            )
                         },
                         onDownloadCancelClick = {
                             onDownloaderAction(DownloaderAction.CancelDownload(episode))
@@ -255,6 +267,47 @@ private fun EpisodeScreenLayout(
                         Spacer(Modifier.height(MaterialTheme.spacings.medium))
                     }
                     OverviewText(text = episode.overview)
+                    Spacer(Modifier.height(MaterialTheme.spacings.small))
+                    var confirmRemove by remember { mutableStateOf(false) }
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = { confirmRemove = true },
+                    ) {
+                        Text(stringResource(CoreR.string.remove_from_continue_watching))
+                    }
+                    if (confirmRemove) {
+                        AlertDialog(
+                            onDismissRequest = { confirmRemove = false },
+                            title = {
+                                Text(
+                                    stringResource(
+                                        CoreR.string.remove_from_continue_watching_title,
+                                    ),
+                                )
+                            },
+                            text = {
+                                Text(
+                                    stringResource(
+                                        CoreR.string.remove_from_continue_watching_message,
+                                    ),
+                                )
+                            },
+                            confirmButton = {
+                                TextButton(
+                                    onClick = {
+                                        confirmRemove = false
+                                        onAction(EpisodeAction.RemoveFromContinueWatching)
+                                    },
+                                ) {
+                                    Text(stringResource(CoreR.string.remove_from_continue_watching))
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { confirmRemove = false }) {
+                                    Text(stringResource(CoreR.string.cancel))
+                                }
+                            },
+                        )
+                    }
                     Spacer(Modifier.height(MaterialTheme.spacings.medium))
                 }
                 if (state.actors.isNotEmpty()) {
@@ -270,12 +323,44 @@ private fun EpisodeScreenLayout(
             }
         } ?: run { CircularProgressIndicator(modifier = Modifier.align(Alignment.Center)) }
 
+        if (state.jumpPrompt) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { onAction(EpisodeAction.DismissJumpPrompt) },
+                title = { Text(stringResource(CoreR.string.jump_prompt_title)) },
+                text = { Text(stringResource(CoreR.string.jump_prompt_message)) },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(
+                        onClick = { onAction(EpisodeAction.MoveMySpot) },
+                    ) {
+                        Text(stringResource(CoreR.string.move_my_spot))
+                    }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(
+                        onClick = { onAction(EpisodeAction.DismissJumpPrompt) },
+                    ) {
+                        Text(stringResource(CoreR.string.keep_watching_here))
+                    }
+                },
+            )
+        }
+
         ItemTopBar(
             hasBackButton = true,
             hasHomeButton = true,
             onBackClick = { onAction(EpisodeAction.OnBackClick) },
             onHomeClick = { onAction(EpisodeAction.OnHomeClick) },
         ) {
+            state.episode?.let { episode ->
+                dev.jdtech.jellyfin.presentation.film.components.ItemOverflowMenu(
+                    item = episode,
+                    onMarkPlayed = { onAction(EpisodeAction.MarkAsPlayed) },
+                    onMarkUnplayed = { onAction(EpisodeAction.UnmarkAsPlayed) },
+                    onRemoveFromContinueWatching = {
+                        onAction(EpisodeAction.RemoveFromContinueWatching)
+                    },
+                )
+            }
             Spacer(modifier = Modifier.width(4.dp))
             state.episode?.let { episode ->
                 Button(

@@ -1,8 +1,3 @@
-Findroid is a third-party Android application for Jellyfin that provides a native user interface to browse and play movies and series.
+Betterfin is an independent Android client for phones and tablets. Connect it to a Jellyfin server you host, browse movies and TV, and play them with Betterfin watch-state, search, and home-screen tools.
 
-To use this app you must have a Jellyfin server.
-
-You can also download movies and TV shows for offline playback while on the road.
-And with the built-in mpv player you are sure that all media formats will play correctly including styled SSA/ASS subtitles.
-
-Thanks for using Findroid!
+Betterfin does not include media. You provide the server.

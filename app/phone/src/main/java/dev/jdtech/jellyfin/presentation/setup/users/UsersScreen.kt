@@ -16,6 +16,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,15 +27,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.jdtech.jellyfin.betterfin.profile.ProfilePinHasher
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.models.User
+import dev.jdtech.jellyfin.presentation.betterfin.BetterfinViewModel
 import dev.jdtech.jellyfin.presentation.setup.components.RootLayout
 import dev.jdtech.jellyfin.presentation.setup.components.UserItem
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
@@ -55,6 +57,7 @@ fun UsersScreen(
     onPublicUserClick: (String) -> Unit,
     showBack: Boolean = true,
     viewModel: UsersViewModel = hiltViewModel(),
+    betterfinViewModel: BetterfinViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -69,6 +72,7 @@ fun UsersScreen(
     UsersScreenLayout(
         state = state,
         showBack = showBack,
+        pinStore = betterfinViewModel.localStore,
         onAction = { action ->
             when (action) {
                 is UsersAction.OnChangeServerClick -> onChangeServerClick()
@@ -86,10 +90,14 @@ fun UsersScreen(
 private fun UsersScreenLayout(
     state: UsersState,
     showBack: Boolean = true,
+    pinStore: dev.jdtech.jellyfin.betterfin.prefs.BetterfinLocalStore? = null,
     onAction: (UsersAction) -> Unit,
 ) {
     var openDeleteDialog by remember { mutableStateOf(false) }
     var selectedUser by remember { mutableStateOf<User?>(null) }
+    var pinUser by remember { mutableStateOf<User?>(null) }
+    var pin by remember { mutableStateOf("") }
+    var pinError by remember { mutableStateOf(false) }
 
     RootLayout {
         Column(
@@ -107,7 +115,7 @@ private fun UsersScreenLayout(
             )
             Spacer(modifier = Modifier.height(32.dp))
             Text(
-                text = stringResource(SetupR.string.users),
+                text = stringResource(CoreR.string.who_is_watching),
                 style = MaterialTheme.typography.headlineMedium,
             )
             Text(
@@ -129,24 +137,24 @@ private fun UsersScreenLayout(
                     items(state.users) { user ->
                         UserItem(
                             name = user.name,
+                            userId = user.id,
                             modifier = Modifier.fillMaxWidth(),
-                            onClick = { onAction(UsersAction.OnUserClick(userId = user.id)) },
+                            onClick = {
+                                if (pinStore?.hasPin(user.id.toString()) == true) {
+                                    pinUser = user
+                                    pin = ""
+                                    pinError = false
+                                } else {
+                                    onAction(UsersAction.OnUserClick(userId = user.id))
+                                }
+                            },
                             onLongClick = {
                                 selectedUser = user
                                 openDeleteDialog = true
                             },
                         )
                     }
-                    items(state.publicUsers) { user ->
-                        UserItem(
-                            name = user.name,
-                            modifier = Modifier.fillMaxWidth().alpha(0.7f),
-                            onClick = {
-                                onAction(UsersAction.OnPublicUserClick(username = user.name))
-                            },
-                            onLongClick = {},
-                        )
-                    }
+                    // Who's watching shows only accounts previously signed in on this device.
                 }
             }
         }
@@ -170,10 +178,58 @@ private fun UsersScreenLayout(
         ExtendedFloatingActionButton(
             onClick = { onAction(UsersAction.OnAddClick) },
             icon = { Icon(painterResource(CoreR.drawable.ic_plus), contentDescription = null) },
-            text = { Text(text = stringResource(SetupR.string.users_btn_add_user)) },
+            text = { Text(text = stringResource(CoreR.string.add_profile)) },
             modifier = Modifier.align(Alignment.BottomEnd).padding(24.dp),
         )
 
+        if (pinUser != null) {
+            AlertDialog(
+                onDismissRequest = { pinUser = null },
+                title = { Text(stringResource(CoreR.string.enter_pin)) },
+                text = {
+                    Column {
+                        OutlinedTextField(
+                            value = pin,
+                            onValueChange = { if (it.length <= 4) pin = it.filter(Char::isDigit) },
+                            label = { Text(stringResource(CoreR.string.enter_pin)) },
+                        )
+                        if (pinError) {
+                            Text("Incorrect PIN")
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            val user = pinUser ?: return@TextButton
+                            if (pinStore?.pinMatches(user.id.toString(), pin) == true) {
+                                pinUser = null
+                                onAction(UsersAction.OnUserClick(user.id))
+                            } else {
+                                pinError = true
+                            }
+                        },
+                    ) {
+                        Text(stringResource(SetupR.string.confirm))
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            val user = pinUser ?: return@TextButton
+                            if (ProfilePinHasher.isValidPin(pin)) {
+                                pinStore?.setPin(user.id.toString(), pin)
+                            } else {
+                                pinStore?.setPin(user.id.toString(), null)
+                            }
+                            pinUser = null
+                        },
+                    ) {
+                        Text(stringResource(CoreR.string.set_pin))
+                    }
+                },
+            )
+        }
         if (openDeleteDialog && selectedUser != null) {
             AlertDialog(
                 title = { Text(text = stringResource(SetupR.string.remove_user_dialog)) },

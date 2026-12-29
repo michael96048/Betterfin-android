@@ -21,6 +21,8 @@ interface FindroidItem {
     val unplayedItemCount: Int?
     val images: FindroidImages
     val chapters: List<FindroidChapter>
+    val lastPlayedEpochMs: Long
+        get() = 0L
 }
 
 suspend fun BaseItemDto.toFindroidItem(

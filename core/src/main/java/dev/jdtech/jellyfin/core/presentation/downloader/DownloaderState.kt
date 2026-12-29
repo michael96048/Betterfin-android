@@ -7,6 +7,7 @@ data class DownloaderState(
     val status: Int = 0,
     val progress: Float = 0f,
     val errorText: UiText? = null,
+    val transcodeBlocked: Boolean = false,
 ) {
     val isDownloading: Boolean
         get() =
