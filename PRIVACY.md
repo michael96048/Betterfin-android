@@ -5,8 +5,8 @@ Betterfin is an Android phone and tablet client that you point at a Jellyfin ser
 ## What Betterfin does not do
 
 - Betterfin does not include telemetry, analytics, advertising, or third-party tracking.
-- Betterfin does not send your library, playback history, credentials, or Jellyfin server URL to the Betterfin developers unless you choose to submit feedback.
 - Betterfin does not operate a cloud account, proxy, or hosted Jellyfin server.
+- Betterfin otherwise talks only to the Jellyfin server you configure.
 
 ## What Betterfin does communicate
 
@@ -14,7 +14,7 @@ Betterfin communicates with:
 
 1. The Jellyfin server URL that you enter or select on your phone or tablet.
 2. Standard Android platform services required to run an app. Betterfin does not add extra tracking on top of those platform services.
-3. The Betterfin service, only when the app checks a free-trial or unlock-code status, or when you submit optional feedback.
+3. The Betterfin API, a Cloudflare Worker, when you submit feedback, when automatic error reports are enabled, or when the app checks a free-trial or unlock-code status.
 
 Login credentials and session tokens are stored on the device so the app can reconnect to **your** server. That data is sent only to the Jellyfin server you configured.
 
@@ -26,13 +26,17 @@ Who's watching profiles and optional 4-digit PINs are stored only on this device
 
 ## Optional feedback
 
-If you use **Report a Problem / Suggest a Feature**, Betterfin sends only the message you type, the report type, the platform name `android`, and the app version `0.1.0-beta.15`. You may opt in to attach safe non-personal diagnostics: OS version, device model, and an error code. No personal information, server details, or watch history will ever be transmitted.
+If you use **Report a Problem / Suggest a Feature**, Betterfin sends the message you type, the report type, the platform name `android`, and the app version `0.1.0-beta.15` to the Betterfin API. You may opt in to attach safe non-personal diagnostics: OS version, device model, and an error code. Server addresses, usernames, passwords or tokens, IP addresses, and watch history are not included.
 
-**Auto-Send Error Reports** is on by default and can be turned off in Settings. When enabled, Betterfin sends a sanitized error summary and stack trace with `type: "bug"`, `platform: "android"`, and `app_version`. Server URLs, tokens, usernames, and watch history are stripped before sending. Repeated identical errors are throttled.
+## Automatic error reports
+
+**Auto-Send Error Reports** is on by default during the beta. You can turn it off in Betterfin Settings, on the same page as **Feedback & Crash Reports**.
+
+When enabled, Betterfin sends a sanitized error summary and stack trace to the Betterfin API (a Cloudflare Worker), with `type: "bug"`, `platform: "android"`, and `app_version`. Reports are sanitized so they do not include server addresses, usernames, passwords or tokens, IP addresses, or watch history. Repeated identical errors are throttled.
 
 ## Trial and unlock codes
 
-Betterfin can check a 7-day free trial and redeem a single-use unlock code. Those requests send a one-way anonymous device hash, the platform name, and the app version or unlock code. The hash is derived from an Android identifier and is not a raw device ID. Betterfin does not send a Jellyfin server URL or username with those requests.
+Betterfin can check a 7-day free trial and redeem a single-use unlock code through the Betterfin API. Those requests send a one-way anonymous device hash, the platform name, and the app version or unlock code. The hash is derived from an Android identifier and is not a raw device ID. Betterfin does not send a Jellyfin server URL or username with those requests.
 
 ## Your Jellyfin server
 

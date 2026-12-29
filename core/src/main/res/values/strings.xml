@@ -94,7 +94,7 @@
     <string name="delete_download">Delete download</string>
     <string name="delete_download_message">Are you sure you want to delete this download from you device?</string>
     <string name="stop_download">Stop download</string>
-    <string name="privacy_policy_notice">By using Betterfin you agree with the Privacy Policy, which states that Betterfin does not collect personal data.</string>
+    <string name="privacy_policy_notice">By using Betterfin you agree with the Privacy Policy. Automatic error reports are on by default during beta and can be turned off in Settings.</string>
     <string name="live_tv">Live TV</string>
     <string name="play">Play</string>
     <string name="watch_trailer">Watch trailer</string>

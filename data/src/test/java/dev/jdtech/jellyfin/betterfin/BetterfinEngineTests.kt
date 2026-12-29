@@ -130,9 +130,9 @@ class BetterfinEngineTests {
 
     @Test
     fun userInitialsFollowNameRules() {
-        assertEquals("MG", UserInitials.from("Michael Garner"))
-        assertEquals("BT", UserInitials.from("BetterfinTest"))
-        assertEquals("MI", UserInitials.from("Michael"))
+        assertEquals("AL", UserInitials.from("Alex Lee"))
+        assertEquals("SU", UserInitials.from("SampleUser"))
+        assertEquals("AL", UserInitials.from("Alex"))
         assertEquals("?", UserInitials.from(" "))
         assertEquals("?", UserInitials.from(null))
     }

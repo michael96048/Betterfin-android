@@ -30,11 +30,11 @@ Betterfin requires Jellyfin server version 12.0 or higher. Betterfin itself does
 - **CAM / low-quality movie banner** with upgrade reminders
 - **Separate Anime and Animation** genre filters
 - **Unified Continue Watching** row that includes Next Up
-- **Low Bandwidth Mode** and optional auto-sent sanitized error reports
+- **Low Bandwidth Mode** and automatic sanitized error reports, on by default during beta
 
 ## Privacy and Terms
 
-Betterfin ships with no personal server URL, credentials, or telemetry. Optional feedback and anonymous trial or unlock checks are described in [PRIVACY.md](PRIVACY.md). Usage terms are in [TERMS.md](TERMS.md).
+Betterfin ships with no personal server URL or credentials. Automatic error reports are on by default during the beta and can be turned off in Betterfin Settings, on the same page as Feedback & Crash Reports. Those reports are sanitized so they do not include server addresses, usernames, passwords or tokens, IP addresses, or watch history, and they are sent to the Betterfin API, a Cloudflare Worker. Betterfin otherwise talks only to your own Jellyfin server, except for optional feedback and anonymous trial or unlock checks. Details are in [PRIVACY.md](PRIVACY.md). Usage terms are in [TERMS.md](TERMS.md).
 
 ## Building
 
@@ -48,8 +48,8 @@ Release APKs are written to `app/phone/build/outputs/apk/libre/release/`.
 
 ## License and attribution
 
-Betterfin is a GPL-3.0 fork of [Findroid](https://github.com/jarnedemeulemeester/findroid). The original Findroid copyright notices remain in the source files, and the GPL-3.0 license text is in [LICENSE](LICENSE).
+Betterfin is a fork of [Findroid](https://github.com/jarnedemeulemeester/findroid) by [jarnedemeulemeester](https://github.com/jarnedemeulemeester) (GPL-3.0). The original Findroid copyright notices remain in the source files, and the GPL-3.0 license text is in [LICENSE](LICENSE).
 
 Findroid is Copyright (C) Jarne Demeulemeester and Findroid contributors.
 
-Betterfin is an independent, unofficial third-party app. It is not affiliated with, endorsed by, or sponsored by the Jellyfin project or the Findroid project. Jellyfin is used only to describe server compatibility. Each user connects to a media server they configure at runtime. This repository does not ship a server URL, credentials, or personal library data.
+Betterfin is an independent, unofficial third-party app. It is not affiliated with, endorsed by, or sponsored by the Jellyfin project. Jellyfin is used only to describe server compatibility. Each user connects to a media server they configure at runtime. This repository does not ship a server URL, credentials, or personal library data.
