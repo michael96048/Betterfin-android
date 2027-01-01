@@ -245,6 +245,8 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
                     BetterfinDetailsExtras(
                         show = show,
                         onPlayTrailer = { uri -> onAction(ShowAction.PlayTrailer(uri)) },
+                        watchLaterSaved = state.watchLaterSaved,
+                        onToggleWatchLater = { onAction(ShowAction.ToggleWatchLater) },
                     )
                     Spacer(Modifier.height(MaterialTheme.spacings.small))
                     androidx.compose.foundation.layout.Row(

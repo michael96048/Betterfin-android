@@ -97,6 +97,7 @@ constructor(
     var playWhenReady = true
     private var currentMediaItemIndex = savedStateHandle["mediaItemIndex"] ?: 0
     private var playbackPosition: Long = savedStateHandle["position"] ?: 0
+    private var resumeCorrected = false
     private var currentMediaItemSegments: List<FindroidSegment> = emptyList()
 
     // Segments preferences
@@ -381,6 +382,7 @@ constructor(
                             )
                         }
 
+                        resumeCorrected = false
                         if (ShowShuffleSession.isActive()) {
                             betterfinLocalStore.markShuffled(item.itemId.toString())
                         }
@@ -528,6 +530,23 @@ constructor(
                 stateString = "ExoPlayer.STATE_READY     -"
                 _uiState.update { it.copy(fileLoaded = true) }
                 playbackStarted = true
+                if (!resumeCorrected) {
+                    val savedMs =
+                        items
+                            .firstOrNull {
+                                it.itemId.toString() == player.currentMediaItem?.mediaId
+                            }
+                            ?.playbackPosition ?: 0L
+                    if (
+                        dev.jdtech.jellyfin.betterfin.playback.ResumeStart.shouldSeekToSaved(
+                            player.currentPosition,
+                            savedMs,
+                        )
+                    ) {
+                        player.seekTo(savedMs)
+                    }
+                    resumeCorrected = true
+                }
                 autoQualityReloading = false
                 bufferingStartedAt = 0L
             }

@@ -7,6 +7,8 @@ import dev.jdtech.jellyfin.betterfin.BetterfinLibraryService
 import dev.jdtech.jellyfin.betterfin.home.HomeRowCatalog
 import dev.jdtech.jellyfin.betterfin.home.HomeRowSnapshot
 import dev.jdtech.jellyfin.betterfin.prefs.BetterfinLocalStore
+import dev.jdtech.jellyfin.betterfin.search.SearchIndexCoordinator
+import dev.jdtech.jellyfin.betterfin.watchlater.WatchLaterRepository
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.film.R as FilmR
 import dev.jdtech.jellyfin.models.CollectionType
@@ -45,6 +47,8 @@ constructor(
     val database: ServerDatabaseDao,
     private val betterfinLibraryService: BetterfinLibraryService,
     private val betterfinLocalStore: BetterfinLocalStore,
+    private val watchLaterRepository: WatchLaterRepository,
+    private val searchIndexCoordinator: SearchIndexCoordinator,
 ) : ViewModel() {
     private val _state = MutableStateFlow(HomeState())
     val state = _state.asStateFlow()
@@ -91,6 +95,7 @@ constructor(
                     runCatching { hydrateSnapshots() }
                         .onFailure { Timber.e(it, "Failed to hydrate home snapshots") }
 
+                    searchIndexCoordinator.onResume()
                     recommendedJob =
                         viewModelScope.launch(Dispatchers.Default) {
                             loadSection("recommended", core = false) { loadRecommended() }
@@ -101,6 +106,9 @@ constructor(
                                     loadSection("suggestions", core = true) { loadSuggestions() }
                                 },
                                 async { loadSection("resume", core = true) { loadResumeItems() } },
+                                async {
+                                    loadSection("watchLater", core = false) { loadWatchLater() }
+                                },
                                 async {
                                     loadSection("pinned", core = false) { loadPinnedPlaylists() }
                                 },
@@ -335,6 +343,27 @@ constructor(
         val serverId = appPreferences.getValue(appPreferences.currentServer) ?: return null
         val userId = runCatching { repository.getUserId().toString() }.getOrNull() ?: return null
         return serverId to userId
+    }
+
+    private suspend fun loadWatchLater() {
+        if (!betterfinLocalStore.homeRows().first { it.id == HomeRowCatalog.WATCH_LATER }.visible) {
+            _state.update { it.copy(watchLaterSection = null) }
+            return
+        }
+        val items = watchLaterRepository.items()
+        val section =
+            if (items.isEmpty()) {
+                null
+            } else {
+                HomeItem.Section(
+                    HomeSection(
+                        UUID.fromString("6f2a1c90-4d77-4b18-9e21-0a8c5d3f7b12"),
+                        UiText.StringResource(FilmR.string.watch_later),
+                        items,
+                    ),
+                )
+            }
+        _state.update { it.copy(watchLaterSection = section) }
     }
 
     private suspend fun loadPinnedPlaylists() {

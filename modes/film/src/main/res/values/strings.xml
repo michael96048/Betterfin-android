@@ -6,4 +6,5 @@
     <string name="search_placeholder">Search movies and TV shows</string>
     <string name="recommended_for_you">Recommended For You</string>
     <string name="pinned_playlists">Pinned playlists</string>
+    <string name="watch_later">Watch Later</string>
 </resources>

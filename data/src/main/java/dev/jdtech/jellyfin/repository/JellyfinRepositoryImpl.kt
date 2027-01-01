@@ -7,6 +7,9 @@ import androidx.paging.PagingData
 import dev.jdtech.jellyfin.api.JellyfinApi
 import dev.jdtech.jellyfin.betterfin.quality.SessionBitrateStore
 import dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleSession
+import dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleStopState
+import dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleWatchFilter
+import dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleWatchStore
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.models.FindroidCollection
 import dev.jdtech.jellyfin.models.FindroidEpisode
@@ -54,6 +57,7 @@ import org.jellyfin.sdk.model.api.RepeatMode
 import org.jellyfin.sdk.model.api.SortOrder as ItemSortOrder
 import org.jellyfin.sdk.model.api.SubtitleDeliveryMethod
 import org.jellyfin.sdk.model.api.SubtitleProfile
+import org.jellyfin.sdk.model.api.UpdateUserItemDataDto
 import org.jellyfin.sdk.model.api.UserConfiguration
 import timber.log.Timber
 
@@ -63,6 +67,8 @@ class JellyfinRepositoryImpl(
     private val database: ServerDatabaseDao,
     private val appPreferences: AppPreferences,
 ) : JellyfinRepository {
+    private val shuffleWatchStore = ShowShuffleWatchStore(context)
+
     override suspend fun getPublicSystemInfo(): PublicSystemInfo =
         withContext(Dispatchers.IO) { jellyfinApi.systemApi.getPublicSystemInfo().content }
 
@@ -499,6 +505,7 @@ class JellyfinRepositoryImpl(
     override suspend fun postPlaybackStart(itemId: UUID) {
         if (ShowShuffleSession.isActive()) {
             Timber.d("Skipping playback start report during Show-Shuffle")
+            rememberShuffleSnapshot(itemId)
             return
         }
         Timber.d("Sending start $itemId")
@@ -523,7 +530,8 @@ class JellyfinRepositoryImpl(
         playedPercentage: Int,
     ) {
         if (ShowShuffleSession.isActive()) {
-            Timber.d("Skipping playback stop report during Show-Shuffle")
+            Timber.d("Applying Show-Shuffle stop state")
+            applyShuffleStop(itemId, positionTicks, playedPercentage)
             return
         }
         Timber.d("Sending stop $itemId")
@@ -631,6 +639,74 @@ class JellyfinRepositoryImpl(
                 false
             }
         }
+
+    private suspend fun rememberShuffleSnapshot(itemId: UUID) {
+        if (shuffleWatchStore.shuffleStopped(itemId.toString())) return
+        val dto =
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    jellyfinApi.libraryApi.getItem(itemId, jellyfinApi.userId!!).content
+                }
+            }
+                .getOrNull() ?: return
+        val userData = dto.userData
+        shuffleWatchStore.saveWatchSnapshot(
+            episodeId = itemId.toString(),
+            played = userData?.played == true,
+            playCount = userData?.playCount ?: 0,
+            lastPlayedDate = userData?.lastPlayedDate,
+            playbackPositionTicks = userData?.playbackPositionTicks ?: 0L,
+        )
+        shuffleWatchStore.recordStarted(itemId.toString(), dto.seriesId?.toString())
+    }
+
+    private suspend fun applyShuffleStop(
+        itemId: UUID,
+        positionTicks: Long,
+        playedPercentage: Int,
+    ) {
+        shuffleWatchStore.markShuffleStopped(itemId.toString())
+        val snapshot = shuffleWatchStore.watchSnapshot(itemId.toString())
+        val runtimeGuess =
+            if (playedPercentage > 0) (positionTicks * 100L) / playedPercentage else 0L
+        val finished =
+            playedPercentage >= 90 || ShowShuffleWatchFilter.finished(positionTicks, runtimeGuess)
+        withContext(Dispatchers.IO) {
+            if (finished) {
+                runCatching { jellyfinApi.userDataApi.markPlayedItem(itemId) }
+                runCatching {
+                    jellyfinApi.userDataApi.updateItemUserData(
+                        itemId = itemId,
+                        userId = jellyfinApi.userId,
+                        data = UpdateUserItemDataDto(playbackPositionTicks = 0, played = true),
+                    )
+                }
+                database.setPlayed(jellyfinApi.userId!!, itemId, true)
+                database.setPlaybackPositionTicks(itemId, jellyfinApi.userId!!, 0)
+            } else if (snapshot != null) {
+                val preserved = ShowShuffleStopState.afterStop(snapshot, finished = false)
+                runCatching {
+                    jellyfinApi.userDataApi.updateItemUserData(
+                        itemId = itemId,
+                        userId = jellyfinApi.userId,
+                        data =
+                            UpdateUserItemDataDto(
+                                playbackPositionTicks = preserved.playbackPositionTicks,
+                                played = preserved.played,
+                                playCount = preserved.playCount,
+                                lastPlayedDate = preserved.lastPlayedDate,
+                            ),
+                    )
+                }
+                database.setPlayed(jellyfinApi.userId!!, itemId, preserved.played)
+                database.setPlaybackPositionTicks(
+                    itemId,
+                    jellyfinApi.userId!!,
+                    preserved.playbackPositionTicks,
+                )
+            }
+        }
+    }
 
     override fun getBaseUrl() = jellyfinApi.api.baseUrl.orEmpty()
 

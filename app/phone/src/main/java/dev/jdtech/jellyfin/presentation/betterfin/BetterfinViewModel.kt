@@ -14,4 +14,5 @@ constructor(
     val api: BetterfinApiClient,
     val localStore: BetterfinLocalStore,
     val libraryService: BetterfinLibraryService,
+    val searchIndexCoordinator: dev.jdtech.jellyfin.betterfin.search.SearchIndexCoordinator,
 ) : ViewModel()

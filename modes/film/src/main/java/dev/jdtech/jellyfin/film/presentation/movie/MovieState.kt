@@ -12,5 +12,6 @@ data class MovieState(
     val writers: List<FindroidItemPerson> = emptyList(),
     val displayExtraInfo: Boolean = false,
     val lowQuality: Boolean = false,
+    val watchLaterSaved: Boolean = false,
     val error: Exception? = null,
 )

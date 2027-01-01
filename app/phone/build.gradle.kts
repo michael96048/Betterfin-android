@@ -91,7 +91,7 @@ androidComponents {
                     .firstOrNull { it.filterType == FilterConfiguration.FilterType.ABI }
                     ?.identifier
             output.outputFileName.set(
-                "betterfin-v${output.versionName.get()}-${variant.flavorName}-$abi.apk",
+                "betterfin-${output.versionName.get()}-android-${output.versionCode.get()}-$abi.apk",
             )
         }
     }

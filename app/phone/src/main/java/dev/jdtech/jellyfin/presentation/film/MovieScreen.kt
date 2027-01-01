@@ -314,6 +314,8 @@ private fun MovieScreenLayout(
                         onWatchNow = { onAction(MovieAction.Play(startFromBeginning = false)) },
                         onRemindUpgrade = { onAction(MovieAction.RemindWhenUpgraded) },
                         onPlayTrailer = { uri -> onAction(MovieAction.PlayTrailer(uri)) },
+                        watchLaterSaved = state.watchLaterSaved,
+                        onToggleWatchLater = { onAction(MovieAction.ToggleWatchLater) },
                     )
                     Spacer(Modifier.height(MaterialTheme.spacings.medium))
                     InfoText(

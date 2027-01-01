@@ -42,6 +42,9 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
 
     @Inject lateinit var autoErrorReporter: dev.jdtech.jellyfin.betterfin.errors.AutoErrorReporter
 
+    @Inject
+    lateinit var searchIndexCoordinator: dev.jdtech.jellyfin.betterfin.search.SearchIndexCoordinator
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
 
@@ -86,6 +89,8 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
         }
 
         val workManager = WorkManager.getInstance(applicationContext)
+
+        searchIndexCoordinator.start()
 
         scheduleUserDataSync(workManager)
 

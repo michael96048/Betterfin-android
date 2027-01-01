@@ -145,6 +145,11 @@
     <string name="unpin_from_home">Unpin from Home</string>
     <string name="add_show_to_playlist">Add show to playlist</string>
     <string name="playlists">Playlists</string>
+    <string name="watch_later">Watch Later</string>
+    <string name="save_to_watch_later">Save to Watch Later</string>
+    <string name="remove_from_watch_later">Remove from Watch Later</string>
+    <string name="rebuild_search_cache">Rebuild search cache</string>
+    <string name="rebuild_search_cache_summary">Clear the on-device title cache and download Movies and TV Shows again.</string>
     <string name="recommended_for_you">Recommended For You</string>
     <string name="pinned_playlists">Pinned playlists</string>
     <string name="play_trailer">Play Trailer</string>

@@ -73,24 +73,16 @@ fun HomeScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = LocalContext.current
+    val removeFailedMessage = stringResource(CoreR.string.remove_from_continue_watching_failed)
+    val markWatchedFailedMessage = stringResource(CoreR.string.mark_watched_failed)
 
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
             HomeEvent.RemoveFromContinueWatchingFailed -> {
-                Toast.makeText(
-                        context,
-                        context.getString(CoreR.string.remove_from_continue_watching_failed),
-                        Toast.LENGTH_LONG,
-                    )
-                    .show()
+                Toast.makeText(context, removeFailedMessage, Toast.LENGTH_LONG).show()
             }
             HomeEvent.MarkWatchedFailed -> {
-                Toast.makeText(
-                        context,
-                        context.getString(CoreR.string.mark_watched_failed),
-                        Toast.LENGTH_LONG,
-                    )
-                    .show()
+                Toast.makeText(context, markWatchedFailedMessage, Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -200,6 +192,18 @@ private fun HomeScreenLayout(state: HomeState, onAction: (HomeAction) -> Unit) {
                             onLongPressRemove = { pendingRemove = it to false },
                             direction = Direction.VERTICAL,
                             preferSeriesPoster = true,
+                            onMarkPlayed = { onAction(HomeAction.OnMarkPlayed(it)) },
+                            onMarkUnplayed = { onAction(HomeAction.OnMarkUnplayed(it)) },
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
+                }
+                state.watchLaterSection?.let { section ->
+                    item(key = section.id) {
+                        HomeSection(
+                            section = section.homeSection,
+                            itemsPadding = itemsPadding,
+                            onAction = onAction,
                             onMarkPlayed = { onAction(HomeAction.OnMarkPlayed(it)) },
                             onMarkUnplayed = { onAction(HomeAction.OnMarkUnplayed(it)) },
                             modifier = Modifier.animateItem(),

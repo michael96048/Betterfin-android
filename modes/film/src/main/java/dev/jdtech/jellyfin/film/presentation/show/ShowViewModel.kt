@@ -22,6 +22,7 @@ class ShowViewModel
 constructor(
     private val repository: JellyfinRepository,
     private val betterfinLibraryService: dev.jdtech.jellyfin.betterfin.BetterfinLibraryService,
+    private val watchLaterRepository: dev.jdtech.jellyfin.betterfin.watchlater.WatchLaterRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ShowState())
     val state = _state.asStateFlow()
@@ -46,10 +47,20 @@ constructor(
                         actors = actors,
                         director = director,
                         writers = writers,
+                        watchLaterSaved = watchLaterRepository.contains(showId),
                     ),
                 )
             } catch (e: Exception) {
                 _state.emit(_state.value.copy(error = e))
+            }
+        }
+    }
+
+    fun toggleWatchLater() {
+        viewModelScope.launch {
+            val saved = !_state.value.watchLaterSaved
+            if (watchLaterRepository.setSaved(showId, saved)) {
+                _state.emit(_state.value.copy(watchLaterSaved = saved))
             }
         }
     }
@@ -130,6 +141,7 @@ constructor(
                     loadShow(showId)
                 }
             }
+            is ShowAction.ToggleWatchLater -> toggleWatchLater()
             else -> Unit
         }
     }

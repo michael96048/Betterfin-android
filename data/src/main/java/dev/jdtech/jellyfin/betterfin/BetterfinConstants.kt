@@ -11,9 +11,9 @@ object BetterfinConstants {
     const val MAX_QUEUE_EPISODES = 2000
     const val RECENTLY_PLAYED_COOLDOWN_DAYS = 30
     const val LEAST_RECENTLY_PLAYED_FALLBACK = 10
-    const val VERSION_NAME = "0.1.0-beta.15"
+    const val VERSION_NAME = "0.9.17"
     const val PLATFORM = "android"
-    const val BETTERFIN_API_BASE_URL = "https://betterfin-api.garner6583.workers.dev"
+    const val BETTERFIN_API_BASE_URL = "https://betterfin.pages.dev"
     const val DEVICE_HASH_SALT = "betterfin-android-v1"
     const val TRIAL_DAYS = 7
     const val SHUFFLE_LIBRARY_PLAYLIST_ID = "library"

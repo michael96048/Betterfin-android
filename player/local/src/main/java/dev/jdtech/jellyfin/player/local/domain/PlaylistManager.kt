@@ -163,7 +163,14 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
                         val item = items[itemIndex]
                         if (playerItems.firstOrNull { it.itemId == item.id } == null) {
                             try {
-                                item.toPlayerItem(null, 0L)
+                                item.toPlayerItem(
+                                    null,
+                                    dev.jdtech.jellyfin.betterfin.playback.ResumeStart
+                                        .nextQueueStartMs(
+                                            item.playbackPositionTicks,
+                                            ShowShuffleSession.isActive(),
+                                        ),
+                                )
                             } catch (e: Exception) {
                                 Timber.e("Failed to retrieve previous player item: $e")
                                 null
@@ -197,7 +204,14 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
                         val item = items[itemIndex]
                         if (playerItems.firstOrNull { it.itemId == item.id } == null) {
                             try {
-                                item.toPlayerItem(null, 0L)
+                                item.toPlayerItem(
+                                    null,
+                                    dev.jdtech.jellyfin.betterfin.playback.ResumeStart
+                                        .nextQueueStartMs(
+                                            item.playbackPositionTicks,
+                                            ShowShuffleSession.isActive(),
+                                        ),
+                                )
                             } catch (e: Exception) {
                                 Timber.e("Failed to retrieve next player item: $e")
                                 null

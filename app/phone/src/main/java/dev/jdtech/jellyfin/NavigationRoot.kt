@@ -608,9 +608,13 @@ private fun EntryProviderScope<NavKey>.mainEntries(
     }
     entry<HomeRowsRoute> {
         val betterfinViewModel: BetterfinViewModel = hiltViewModel()
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
         HomeRowsScreen(
             localStore = betterfinViewModel.localStore,
             navigateBack = dropUnlessResumed { navigator.goBack() },
+            onRebuildSearchCache = {
+                scope.launch { betterfinViewModel.searchIndexCoordinator.rebuild() }
+            },
         )
     }
     entry<PlaylistsRoute> {

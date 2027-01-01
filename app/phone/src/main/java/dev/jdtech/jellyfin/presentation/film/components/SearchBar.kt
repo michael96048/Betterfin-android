@@ -49,8 +49,6 @@ import dev.jdtech.jellyfin.film.presentation.search.SearchAction
 import dev.jdtech.jellyfin.film.presentation.search.SearchState
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.presentation.utils.GridCellsAdaptiveWithMinColumns
-import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -99,10 +97,6 @@ fun FilmSearchBar(
     LaunchedEffect(textFieldState) {
         snapshotFlow { textFieldState.text.toString() }
             .collect { query ->
-                if (query.isNotBlank()) {
-                    // Debounce scales with input length. Max debounce of 300ms.
-                    delay(minOf(50L + (query.count() * 50L), 300L).milliseconds)
-                }
                 onAction(SearchAction.Search(query))
             }
     }

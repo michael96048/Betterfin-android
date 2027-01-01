@@ -62,6 +62,7 @@ constructor(
     private val repository: JellyfinRepository,
     private val database: ServerDatabaseDao,
     private val localStore: BetterfinLocalStore,
+    private val shuffleWatchStore: dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleWatchStore,
 ) {
     suspend fun searchMoviesAndShows(query: String): List<FindroidItem> =
         withContext(Dispatchers.IO) {
@@ -169,9 +170,11 @@ constructor(
         }
         ContinueWatchingLoad(
             items =
-                dev.jdtech.jellyfin.betterfin.home.UnifiedContinueWatching.merge(
-                    resume,
-                    filledNextUp,
+                shuffleWatchStore.filterContinueWatching(
+                    dev.jdtech.jellyfin.betterfin.home.UnifiedContinueWatching.merge(
+                        resume,
+                        filledNextUp,
+                    ),
                 ),
             ok = resumeResult.isSuccess || nextUpResult.isSuccess,
         )
@@ -208,8 +211,10 @@ constructor(
 
     suspend fun filterHiddenNextUp(items: List<FindroidEpisode>): List<FindroidEpisode> {
         val hidden = hiddenNextUpSeriesIds().map { it.lowercase() }.toSet()
-        if (hidden.isEmpty()) return items
-        return items.filter { it.seriesId.toString().lowercase() !in hidden }
+        val visible =
+            if (hidden.isEmpty()) items
+            else items.filter { it.seriesId.toString().lowercase() !in hidden }
+        return shuffleWatchStore.filterContinueWatching(visible).filterIsInstance<FindroidEpisode>()
     }
 
     suspend fun resetSeriesForRewatch(seriesId: UUID): Boolean =

@@ -35,4 +35,6 @@ sealed interface ShowAction {
     data class MarkSeasonPlayed(val seasonId: UUID) : ShowAction
 
     data class MarkSeasonUnplayed(val seasonId: UUID) : ShowAction
+
+    data object ToggleWatchLater : ShowAction
 }

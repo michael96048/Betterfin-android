@@ -36,7 +36,7 @@
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:windowLightStatusBar">?attr/isLightTheme</item>
         <item name="android:windowSplashScreenBackground">@color/betterfin_slate</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_fin</item>
 
         <!-- Shapes -->
         <item name="shapeAppearanceCornerExtraSmall">

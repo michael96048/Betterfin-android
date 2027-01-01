@@ -12,6 +12,7 @@ data class HomeState(
     val resumeSection: HomeItem.Section? = null,
     val nextUpSection: HomeItem.Section? = null,
     val recommendedSection: HomeItem.Section? = null,
+    val watchLaterSection: HomeItem.Section? = null,
     val pinnedSection: HomeItem.Section? = null,
     val rowOrder: List<String> = emptyList(),
     val views: List<HomeItem.ViewItem> = emptyList(),

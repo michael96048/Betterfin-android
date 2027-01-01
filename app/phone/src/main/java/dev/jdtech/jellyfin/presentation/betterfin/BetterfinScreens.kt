@@ -178,7 +178,11 @@ fun FeedbackScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeRowsScreen(localStore: BetterfinLocalStore, navigateBack: () -> Unit) {
+fun HomeRowsScreen(
+    localStore: BetterfinLocalStore,
+    navigateBack: () -> Unit,
+    onRebuildSearchCache: (() -> Unit)? = null,
+) {
     var rows by remember { mutableStateOf(localStore.homeRows()) }
     Scaffold(
         topBar = {
@@ -234,6 +238,16 @@ fun HomeRowsScreen(localStore: BetterfinLocalStore, navigateBack: () -> Unit) {
                         )
                     }
                 }
+            }
+            onRebuildSearchCache?.let { rebuild ->
+                Spacer(Modifier.height(16.dp))
+                Button(onClick = rebuild) {
+                    Text(stringResource(CoreR.string.rebuild_search_cache))
+                }
+                Text(
+                    stringResource(CoreR.string.rebuild_search_cache_summary),
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
     }
