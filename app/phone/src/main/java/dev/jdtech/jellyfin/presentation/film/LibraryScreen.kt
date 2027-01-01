@@ -100,25 +100,13 @@ fun LibraryScreen(
                             betterfinViewModel.libraryService.buildLibraryShuffleQueue(libraryId)
                         val ids = queue.map { it.id }
                         onShuffleShows(ids)
-                        if (ids.isNotEmpty()) {
-                            val intent =
-                                android.content.Intent(
-                                    context,
-                                    dev.jdtech.jellyfin.PlayerActivity::class.java,
-                                )
-                            intent.putExtra("itemId", ids.first().toString())
-                            intent.putExtra(
-                                "itemKind",
-                                org.jellyfin.sdk.model.api.BaseItemKind.EPISODE.serialName,
-                            )
-                            intent.putExtra("startFromBeginning", true)
-                            intent.putExtra("showShuffle", true)
-                            intent.putStringArrayListExtra(
-                                "shuffleIds",
-                                ArrayList(ids.map { it.toString() }),
-                            )
-                            context.startActivity(intent)
-                        }
+                        dev.jdtech.jellyfin.presentation.betterfin.startShufflePlayback(
+                            context,
+                            ids,
+                            dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleResume.libraryKey(
+                                libraryId,
+                            ),
+                        )
                     }
                 }
                 else -> Unit

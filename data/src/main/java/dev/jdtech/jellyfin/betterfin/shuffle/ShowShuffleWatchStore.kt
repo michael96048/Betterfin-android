@@ -94,6 +94,43 @@ class ShowShuffleWatchStore(context: Context) {
         )
     }
 
+    fun saveResumePoint(
+        shuffleKey: String,
+        episodeId: String,
+        positionTicks: Long,
+        runtimeTicks: Long,
+    ) {
+        if (shuffleKey.isBlank() || episodeId.isBlank() || positionTicks <= 0L) return
+        prefs
+            .edit()
+            .putString(resumeEpisodeKey(shuffleKey), episodeId.lowercase())
+            .putLong(resumePositionKey(shuffleKey), positionTicks)
+            .putLong(resumeRuntimeKey(shuffleKey), runtimeTicks.coerceAtLeast(0L))
+            .apply()
+    }
+
+    fun clearResumePoint(shuffleKey: String) {
+        if (shuffleKey.isBlank()) return
+        prefs
+            .edit()
+            .remove(resumeEpisodeKey(shuffleKey))
+            .remove(resumePositionKey(shuffleKey))
+            .remove(resumeRuntimeKey(shuffleKey))
+            .apply()
+    }
+
+    fun resumePoint(shuffleKey: String): ShuffleResumePoint? {
+        if (shuffleKey.isBlank()) return null
+        val episodeId = prefs.getString(resumeEpisodeKey(shuffleKey), null) ?: return null
+        if (episodeId.isBlank()) return null
+        return ShuffleResumePoint(
+            shuffleKey = shuffleKey,
+            episodeId = episodeId,
+            positionTicks = prefs.getLong(resumePositionKey(shuffleKey), 0L),
+            runtimeTicks = prefs.getLong(resumeRuntimeKey(shuffleKey), 0L),
+        )
+    }
+
     fun recordStarted(episodeId: String, seriesId: String?) {
         if (episodeId.isBlank()) return
         val episodes = shuffledEpisodes().toMutableSet()
@@ -133,6 +170,12 @@ class ShowShuffleWatchStore(context: Context) {
     private fun lastPlayedKey(episodeId: String) = "last_played_${episodeId.lowercase()}"
 
     private fun positionKey(episodeId: String) = "position_${episodeId.lowercase()}"
+
+    private fun resumeEpisodeKey(shuffleKey: String) = "resume_episode_${shuffleKey.lowercase()}"
+
+    private fun resumePositionKey(shuffleKey: String) = "resume_position_${shuffleKey.lowercase()}"
+
+    private fun resumeRuntimeKey(shuffleKey: String) = "resume_runtime_${shuffleKey.lowercase()}"
 
     companion object {
         const val PREFS_NAME = "betterfin_show_shuffle_watch"

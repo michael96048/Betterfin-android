@@ -96,6 +96,9 @@ fun SeasonScreen(
                             dev.jdtech.jellyfin.presentation.betterfin.startShufflePlayback(
                                 context,
                                 ids,
+                                dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleResume.seasonKey(
+                                    season.id,
+                                ),
                             )
                         }
                     }

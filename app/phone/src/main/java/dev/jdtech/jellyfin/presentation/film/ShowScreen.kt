@@ -114,6 +114,7 @@ fun ShowScreen(
                         dev.jdtech.jellyfin.presentation.betterfin.startShufflePlayback(
                             context,
                             ids,
+                            dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleResume.showKey(showId),
                         )
                     }
                 }
@@ -126,6 +127,7 @@ fun ShowScreen(
                         dev.jdtech.jellyfin.presentation.betterfin.startShufflePlayback(
                             context,
                             ids,
+                            dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleResume.showKey(showId),
                         )
                     }
                 }

@@ -583,6 +583,9 @@ class PlayerGestureHelper(
 
         @Suppress("ClickableViewAccessibility")
         playerView.setOnTouchListener { _, event ->
+            if (PlayerSeekBarTouches.forward(playerView, event)) {
+                return@setOnTouchListener true
+            }
             if (touchHitsVisibleControls(event)) {
                 return@setOnTouchListener false
             }

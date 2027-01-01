@@ -344,7 +344,7 @@ fun UnlockScreen(
 @Composable
 fun PlaylistsScreen(
     service: BetterfinLibraryService,
-    onShuffle: (List<java.util.UUID>) -> Unit,
+    onShuffle: (java.util.UUID, List<java.util.UUID>) -> Unit,
     navigateBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -399,7 +399,7 @@ fun PlaylistsScreen(
                             onClick = {
                                 scope.launch {
                                     val queue = service.buildPlaylistShuffleQueue(playlist.id)
-                                    onShuffle(queue.map { it.id })
+                                    onShuffle(playlist.id, queue.map { it.id })
                                 }
                             },
                         ) {

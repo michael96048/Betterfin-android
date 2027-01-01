@@ -541,7 +541,12 @@ class JellyfinRepositoryImpl(
                 return
             }
             Timber.d("Applying Show-Shuffle stop state")
-            applyShuffleStop(itemId, positionTicks, playedPercentage)
+            applyShuffleStop(
+                itemId,
+                positionTicks,
+                playedPercentage,
+                ShowShuffleSession.shuffleKey,
+            )
             return
         }
         Timber.d("Sending stop $itemId")
@@ -579,7 +584,16 @@ class JellyfinRepositoryImpl(
         positionTicks: Long,
         isPaused: Boolean,
     ) {
-        if (ShowShuffleSession.isActive() || shuffleWatchStore.shuffleStopped(itemId.toString())) {
+        if (ShowShuffleSession.isActive()) {
+            shuffleWatchStore.saveResumePoint(
+                shuffleKey = ShowShuffleSession.shuffleKey,
+                episodeId = itemId.toString(),
+                positionTicks = positionTicks,
+                runtimeTicks = 0L,
+            )
+            return
+        }
+        if (shuffleWatchStore.shuffleStopped(itemId.toString())) {
             return
         }
         Timber.d("Posting progress of $itemId, position: $positionTicks")
@@ -674,6 +688,7 @@ class JellyfinRepositoryImpl(
         itemId: UUID,
         positionTicks: Long,
         playedPercentage: Int,
+        shuffleKey: String,
     ) {
         shuffleWatchStore.markShuffleStopped(itemId.toString())
         val snapshot = shuffleWatchStore.watchSnapshot(itemId.toString())
@@ -681,6 +696,16 @@ class JellyfinRepositoryImpl(
             if (playedPercentage > 0) (positionTicks * 100L) / playedPercentage else 0L
         val finished =
             playedPercentage >= 90 || ShowShuffleWatchFilter.finished(positionTicks, runtimeGuess)
+        if (finished) {
+            shuffleWatchStore.clearResumePoint(shuffleKey)
+        } else {
+            shuffleWatchStore.saveResumePoint(
+                shuffleKey = shuffleKey,
+                episodeId = itemId.toString(),
+                positionTicks = positionTicks,
+                runtimeTicks = runtimeGuess,
+            )
+        }
         withContext(Dispatchers.IO) {
             if (finished) {
                 runCatching { jellyfinApi.userDataApi.markPlayedItem(itemId) }

@@ -98,6 +98,8 @@ constructor(
     private var currentMediaItemIndex = savedStateHandle["mediaItemIndex"] ?: 0
     private var playbackPosition: Long = savedStateHandle["position"] ?: 0
     private var resumeCorrected = false
+    private var resumeTargetMs = 0L
+    private var resumeSettled = false
     private var currentMediaItemSegments: List<FindroidSegment> = emptyList()
 
     // Segments preferences
@@ -231,8 +233,15 @@ constructor(
                     playbackPosition
                 }
 
+            resumeTargetMs = startPosition.takeIf { it > 0L && it != C.TIME_UNSET } ?: 0L
+            resumeSettled = resumeTargetMs <= 0L
+            resumeCorrected = false
+
             player.setMediaItems(mediaItems, 0, startPosition)
             player.prepare()
+            if (resumeTargetMs > 0L) {
+                player.seekTo(resumeTargetMs)
+            }
             player.play()
         }
     }
@@ -263,13 +272,20 @@ constructor(
     @OptIn(DelicateCoroutinesApi::class)
     private fun releasePlayer() {
         val mediaId = player.currentMediaItem?.mediaId
-        val position = player.currentPosition
+        val position = reportablePositionMs(player.currentPosition)
         val duration = player.duration
         val shuffleActive = ShowShuffleSession.isActive()
+        val holdStop =
+            position == null &&
+                dev.jdtech.jellyfin.betterfin.playback.ResumeStart.shouldHoldProgressReport(
+                    player.currentPosition,
+                    resumeTargetMs,
+                    resumeSettled,
+                )
         GlobalScope.launch {
             delay(200L)
             try {
-                if (mediaId != null && duration != C.TIME_UNSET) {
+                if (!holdStop && mediaId != null && duration != C.TIME_UNSET && position != null) {
                     Timber.d("Sending playback stop")
                     repository.postPlaybackStop(
                         UUID.fromString(mediaId),
@@ -298,12 +314,14 @@ constructor(
         Timber.d("Updating playback progress")
         viewModelScope.launch(Dispatchers.Main) {
             savedStateHandle["position"] = player.currentPosition
+            noteResumeProgress()
             if (player.currentMediaItem != null && player.currentMediaItem!!.mediaId.isNotEmpty()) {
                 val itemId = UUID.fromString(player.currentMediaItem!!.mediaId)
+                val reportPosition = reportablePositionMs(player.currentPosition) ?: return@launch
                 try {
                     repository.postPlaybackProgress(
                         itemId,
-                        player.currentPosition.times(10000),
+                        reportPosition.times(10000),
                         !player.isPlaying,
                     )
                 } catch (e: Exception) {
@@ -311,6 +329,55 @@ constructor(
                 }
             }
         }
+    }
+
+    private fun noteResumeProgress() {
+        if (
+            dev.jdtech.jellyfin.betterfin.playback.ResumeStart.resumeReached(
+                player.currentPosition,
+                resumeTargetMs,
+            )
+        ) {
+            resumeSettled = true
+        }
+    }
+
+    private fun reportablePositionMs(currentMs: Long): Long? {
+        noteResumeProgress()
+        return if (
+            dev.jdtech.jellyfin.betterfin.playback.ResumeStart.shouldHoldProgressReport(
+                currentMs,
+                resumeTargetMs,
+                resumeSettled,
+            )
+        ) {
+            null
+        } else {
+            currentMs
+        }
+    }
+
+    private fun applyResumeSeek() {
+        val currentItem =
+            items.firstOrNull { it.itemId.toString() == player.currentMediaItem?.mediaId } ?: return
+        val savedMs = currentItem.playbackPosition
+        resumeTargetMs = savedMs
+        if (
+            dev.jdtech.jellyfin.betterfin.playback.ResumeStart.shouldSeekToSaved(
+                player.currentPosition,
+                savedMs,
+            )
+        ) {
+            player.seekTo(savedMs)
+            resumeSettled = false
+        } else {
+            resumeSettled =
+                dev.jdtech.jellyfin.betterfin.playback.ResumeStart.resumeReached(
+                    player.currentPosition,
+                    savedMs,
+                )
+        }
+        resumeCorrected = true
     }
 
     fun updateCurrentSegment() {
@@ -363,6 +430,15 @@ constructor(
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         Timber.d("Playing MediaItem: ${mediaItem?.mediaId}")
         savedStateHandle["mediaItemIndex"] = player.currentMediaItemIndex
+        resumeCorrected = false
+        resumeSettled = false
+        resumeTargetMs =
+            items.firstOrNull { it.itemId.toString() == mediaItem?.mediaId }?.playbackPosition ?: 0L
+        if (resumeTargetMs > 0L) {
+            player.seekTo(resumeTargetMs)
+        } else {
+            resumeSettled = true
+        }
         viewModelScope.launch {
             try {
                 items
@@ -405,6 +481,16 @@ constructor(
                         }
 
                         playlistManager.setCurrentMediaItemIndex(item.itemId)
+                        if (
+                            item.playbackPosition > 0L &&
+                                dev.jdtech.jellyfin.betterfin.playback.ResumeStart
+                                    .shouldSeekToSaved(
+                                        player.currentPosition,
+                                        item.playbackPosition,
+                                    )
+                        ) {
+                            player.seekTo(item.playbackPosition)
+                        }
 
                         val previousItem = playlistManager.getPreviousPlayerItem()
                         if (previousItem != null) {
@@ -443,12 +529,15 @@ constructor(
                 val mediaId = player.currentMediaItem?.mediaId
                 val position = player.currentPosition
                 val duration = player.duration
+                val reportPosition = reportablePositionMs(position)
                 try {
-                    repository.postPlaybackStop(
-                        UUID.fromString(mediaId),
-                        position.times(10000),
-                        position.div(duration.toFloat()).times(100).toInt(),
-                    )
+                    if (reportPosition != null && mediaId != null) {
+                        repository.postPlaybackStop(
+                            UUID.fromString(mediaId),
+                            reportPosition.times(10000),
+                            reportPosition.div(duration.toFloat()).times(100).toInt(),
+                        )
+                    }
                 } catch (e: Exception) {
                     Timber.e(e)
                 }
@@ -535,22 +624,10 @@ constructor(
                 stateString = "ExoPlayer.STATE_READY     -"
                 _uiState.update { it.copy(fileLoaded = true) }
                 playbackStarted = true
-                if (!resumeCorrected) {
-                    val savedMs =
-                        items
-                            .firstOrNull {
-                                it.itemId.toString() == player.currentMediaItem?.mediaId
-                            }
-                            ?.playbackPosition ?: 0L
-                    if (
-                        dev.jdtech.jellyfin.betterfin.playback.ResumeStart.shouldSeekToSaved(
-                            player.currentPosition,
-                            savedMs,
-                        )
-                    ) {
-                        player.seekTo(savedMs)
-                    }
-                    resumeCorrected = true
+                if (!resumeCorrected || !resumeSettled) {
+                    applyResumeSeek()
+                } else {
+                    noteResumeProgress()
                 }
                 autoQualityReloading = false
                 bufferingStartedAt = 0L

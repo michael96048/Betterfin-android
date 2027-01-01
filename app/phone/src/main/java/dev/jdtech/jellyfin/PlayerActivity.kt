@@ -95,15 +95,7 @@ class PlayerActivity : BasePlayerActivity() {
         val itemId = UUID.fromString(intent.extras!!.getString("itemId"))
         val itemKind = intent.extras!!.getString("itemKind")
         val startFromBeginning = intent.extras!!.getBoolean("startFromBeginning")
-        if (intent.extras?.getBoolean("showShuffle") == true) {
-            val ids =
-                intent.extras?.getStringArrayList("shuffleIds")?.mapNotNull {
-                    runCatching { UUID.fromString(it) }.getOrNull()
-                } ?: emptyList()
-            dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleSession.begin(ids)
-        } else {
-            dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleSession.end()
-        }
+        applyShuffleSession(intent)
 
         binding = ActivityPlayerBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -122,6 +114,9 @@ class PlayerActivity : BasePlayerActivity() {
         val lockedControls = binding.playerView.findViewById<View>(R.id.locked_player_view)
 
         isControlsLocked = false
+        lockedControls?.visibility = View.GONE
+        lockedControls?.isClickable = false
+        lockedControls?.isFocusable = false
 
         configureInsets(playerControls)
         configureInsets(lockedControls)
@@ -134,6 +129,11 @@ class PlayerActivity : BasePlayerActivity() {
                     binding.playerView,
                     getSystemService(AUDIO_SERVICE) as AudioManager,
                 )
+        } else {
+            @Suppress("ClickableViewAccessibility")
+            binding.playerView.setOnTouchListener { _, event ->
+                dev.jdtech.jellyfin.utils.PlayerSeekBarTouches.forward(binding.playerView, event)
+            }
         }
 
         binding.playerView.findViewById<View>(R.id.back_button).setOnClickListener {
@@ -351,6 +351,9 @@ class PlayerActivity : BasePlayerActivity() {
         // Set marker color
         val timeBar = binding.playerView.findViewById<DefaultTimeBar>(R.id.exo_progress)
         timeBar.setAdMarkerColor(Color.WHITE)
+        timeBar.isEnabled = true
+        timeBar.isClickable = true
+        timeBar.minimumHeight = (48 * resources.displayMetrics.density).toInt()
 
         if (appPreferences.getValue(appPreferences.playerTrickplay)) {
             val imagePreview = binding.playerView.findViewById<ImageView>(R.id.image_preview)
@@ -370,6 +373,7 @@ class PlayerActivity : BasePlayerActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        applyShuffleSession(intent)
 
         val itemId = UUID.fromString(intent.extras!!.getString("itemId"))
         val itemKind = intent.extras!!.getString("itemKind")
@@ -391,6 +395,27 @@ class PlayerActivity : BasePlayerActivity() {
                 !isControlsLocked
         ) {
             pictureInPicture()
+        }
+    }
+
+    private fun applyShuffleSession(intent: Intent) {
+        if (intent.extras?.getBoolean("showShuffle") == true) {
+            val ids =
+                intent.extras?.getStringArrayList("shuffleIds")?.mapNotNull {
+                    runCatching { UUID.fromString(it) }.getOrNull()
+                } ?: emptyList()
+            val resumeEpisodeId =
+                intent.extras?.getString("shuffleResumeEpisodeId")?.let {
+                    runCatching { UUID.fromString(it) }.getOrNull()
+                }
+            dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleSession.begin(
+                episodeIds = ids,
+                shuffleKey = intent.extras?.getString("shuffleKey").orEmpty(),
+                resumeStartMs = intent.extras?.getLong("shuffleResumeMs") ?: 0L,
+                resumeEpisodeId = resumeEpisodeId,
+            )
+        } else {
+            dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleSession.end()
         }
     }
 

@@ -2,7 +2,7 @@
 
 Betterfin is an independent Android app for phones and tablets. Point it at a Jellyfin server you host, browse movies and TV, and play them with Betterfin’s watch-state, search, playlist, and home-screen tools.
 
-Current version: **v0.9.18**
+Current version: **v0.9.19**
 
 The application id is `com.betterfin.android`, so Betterfin installs alongside other clients on the same device.
 
@@ -15,7 +15,7 @@ Betterfin requires Jellyfin server version 12.0 or higher. Betterfin itself does
 - **Remove from Continue Watching / Next Up** without marking an item watched
 - **Smart Continue Watching jump prompt** when starting an episode away from the current spot
 - **Fast, forgiving Movies and TV search** with an on-device title cache, punctuation-tolerant matching, and voice search
-- **Show-Shuffle playlists** with equal odds per show, Season 0 skipped, a 30-day local cooldown, and isolated watch state. A finished shuffled episode is marked played; an unfinished one keeps its previous watched state
+- **Show-Shuffle playlists** with equal odds per show, Season 0 skipped, a 30-day local cooldown, and isolated watch state. A finished shuffled episode is marked played; an unfinished one keeps its previous watched state. Returning to the same shuffle can resume that unfinished episode from the shuffle’s own local position
 - **Watch Later** using the existing server playlist, shown as Watch Later in the app
 - **One-click series rewatch reset**
 - **Session-only Auto Quality** that steps bitrate down after repeated stalls

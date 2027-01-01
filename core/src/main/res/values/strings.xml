@@ -139,6 +139,10 @@
     <string name="jump_prompt_title">Move Continue Watching?</string>
     <string name="jump_prompt_message">You started an episode away from this series\' current Continue Watching spot. Move your spot here and mark earlier episodes as played?</string>
     <string name="reset_series_rewatch">Reset series for rewatch</string>
+    <string name="shuffle_resume_title">Show-Shuffle</string>
+    <string name="shuffle_resume_message">The last shuffled episode was stopped partway.</string>
+    <string name="shuffle_resume_episode">Resume episode</string>
+    <string name="shuffle_start_new_episode">Start a new episode</string>
     <string name="shuffle_shows">Shuffle Shows</string>
     <string name="shuffle_shows_subtitle">Shuffle plays random items. Shuffle Shows gives every series equal odds, skips Season 0, and does not change Continue Watching.</string>
     <string name="pin_to_home">Pin to Home</string>
