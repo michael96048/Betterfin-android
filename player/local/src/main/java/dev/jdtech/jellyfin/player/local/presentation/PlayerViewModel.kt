@@ -265,6 +265,7 @@ constructor(
         val mediaId = player.currentMediaItem?.mediaId
         val position = player.currentPosition
         val duration = player.duration
+        val shuffleActive = ShowShuffleSession.isActive()
         GlobalScope.launch {
             delay(200L)
             try {
@@ -278,6 +279,10 @@ constructor(
                 }
             } catch (e: Exception) {
                 Timber.e(e)
+            } finally {
+                if (shuffleActive) {
+                    ShowShuffleSession.end()
+                }
             }
         }
 
@@ -562,7 +567,6 @@ constructor(
         super.onCleared()
         Timber.d("Clearing Player ViewModel")
         SessionBitrateStore.reset()
-        ShowShuffleSession.end()
         releasePlayer()
     }
 

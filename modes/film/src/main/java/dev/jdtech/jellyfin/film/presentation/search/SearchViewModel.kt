@@ -11,11 +11,14 @@ import dev.jdtech.jellyfin.betterfin.search.SearchIndexRepository
 import dev.jdtech.jellyfin.repository.JellyfinRepository
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 
 @HiltViewModel
@@ -51,20 +54,24 @@ constructor(
                 delay(SearchDebounce.PAUSE_MS)
                 if (generation != searchGeneration) return@launch
 
-                searchIndexCoordinator.syncCurrent(forceFull = false)
-                val local = searchIndexRepository.localSearch(trimmed)
+                searchIndexCoordinator.ensureLoaded()
+                val local =
+                    withContext(Dispatchers.Default) { searchIndexRepository.localSearch(trimmed) }
                 if (generation != searchGeneration) return@launch
                 _state.emit(SearchState(items = local, loading = true))
+                searchIndexCoordinator.syncInBackground()
 
                 val server =
-                    try {
-                        betterfinLibraryService.searchMoviesAndShows(trimmed)
-                    } catch (_: Exception) {
-                        repository.getSearchItems(trimmed).filter {
-                            it is dev.jdtech.jellyfin.models.FindroidMovie ||
-                                it is dev.jdtech.jellyfin.models.FindroidShow
+                    withTimeoutOrNull(SearchDebounce.SERVER_TIMEOUT_MS) {
+                        try {
+                            betterfinLibraryService.searchMoviesAndShows(trimmed)
+                        } catch (_: Exception) {
+                            repository.getSearchItems(trimmed).filter {
+                                it is dev.jdtech.jellyfin.models.FindroidMovie ||
+                                    it is dev.jdtech.jellyfin.models.FindroidShow
+                            }
                         }
-                    }
+                    } ?: emptyList()
                 if (generation != searchGeneration) return@launch
                 _state.emit(
                     SearchState(

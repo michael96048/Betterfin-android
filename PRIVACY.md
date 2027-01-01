@@ -30,7 +30,7 @@ Who's watching profiles and optional 4-digit PINs are stored only on this device
 
 ## Optional feedback
 
-If you use **Report a Problem / Suggest a Feature**, Betterfin sends the message you type, the report type, the platform name `android`, and the app version `0.9.17` to the Betterfin API. You may opt in to attach safe non-personal diagnostics: OS version, device model, and an error code. Server addresses, usernames, passwords or tokens, IP addresses, and watch history are not included.
+If you use **Report a Problem / Suggest a Feature**, Betterfin sends the message you type, the report type, the platform name `android`, and the app version `0.9.18` to the Betterfin API. You may opt in to attach safe non-personal diagnostics: OS version, device model, and an error code. Server addresses, usernames, passwords or tokens, IP addresses, and watch history are not included.
 
 ## Automatic error reports
 

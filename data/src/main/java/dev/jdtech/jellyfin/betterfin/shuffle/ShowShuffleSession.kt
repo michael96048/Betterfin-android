@@ -15,14 +15,24 @@ object ShowShuffleSession {
     var queue: List<UUID> = emptyList()
         private set
 
+    private val startedIds = mutableSetOf<String>()
+
     fun begin(episodeIds: List<UUID> = emptyList()) {
         queue = episodeIds
+        startedIds.clear()
         active = true
     }
+
+    fun markStarted(itemId: UUID) {
+        startedIds += itemId.toString().lowercase()
+    }
+
+    fun hasStarted(itemId: UUID): Boolean = itemId.toString().lowercase() in startedIds
 
     fun end() {
         active = false
         queue = emptyList()
+        startedIds.clear()
     }
 
     fun isActive(): Boolean = active

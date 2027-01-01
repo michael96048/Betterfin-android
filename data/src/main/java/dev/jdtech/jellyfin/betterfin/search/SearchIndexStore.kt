@@ -128,6 +128,32 @@ class SearchIndexStore(context: Context) :
         }
     }
 
+    fun applyDelta(
+        serverId: String,
+        userId: String,
+        upserts: List<SearchIndexEntry>,
+        removedIds: Collection<String>,
+        meta: SearchIndexMeta,
+    ) {
+        writableDatabase.beginTransaction()
+        try {
+            if (removedIds.isNotEmpty()) {
+                for (id in removedIds) {
+                    writableDatabase.delete(
+                        "entries",
+                        "server_id = ? AND user_id = ? AND id = ?",
+                        arrayOf(serverId.lowercase(), userId.lowercase(), id.lowercase()),
+                    )
+                }
+            }
+            insertEntries(writableDatabase, serverId, userId, upserts)
+            writeMeta(writableDatabase, meta)
+            writableDatabase.setTransactionSuccessful()
+        } finally {
+            writableDatabase.endTransaction()
+        }
+    }
+
     fun upsertBatch(serverId: String, userId: String, entries: List<SearchIndexEntry>) {
         if (entries.isEmpty()) return
         writableDatabase.beginTransaction()

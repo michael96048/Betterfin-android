@@ -10,6 +10,7 @@ import dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleSession
 import dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleStopState
 import dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleWatchFilter
 import dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleWatchStore
+import dev.jdtech.jellyfin.betterfin.shuffle.ShuffleWatchSnapshot
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.models.FindroidCollection
 import dev.jdtech.jellyfin.models.FindroidEpisode
@@ -300,6 +301,7 @@ class JellyfinRepositoryImpl(
                         fields = fields,
                         startItemId = startItemId,
                         limit = limit,
+                        enableUserData = true,
                     )
                     .content
                     .items
@@ -505,6 +507,7 @@ class JellyfinRepositoryImpl(
     override suspend fun postPlaybackStart(itemId: UUID) {
         if (ShowShuffleSession.isActive()) {
             Timber.d("Skipping playback start report during Show-Shuffle")
+            ShowShuffleSession.markStarted(itemId)
             rememberShuffleSnapshot(itemId)
             return
         }
@@ -529,7 +532,14 @@ class JellyfinRepositoryImpl(
         positionTicks: Long,
         playedPercentage: Int,
     ) {
+        if (shuffleWatchStore.shuffleStopped(itemId.toString())) {
+            return
+        }
         if (ShowShuffleSession.isActive()) {
+            if (!ShowShuffleSession.hasStarted(itemId)) {
+                Timber.d("Ignoring Show-Shuffle stop for an episode that never started")
+                return
+            }
             Timber.d("Applying Show-Shuffle stop state")
             applyShuffleStop(itemId, positionTicks, playedPercentage)
             return
@@ -569,7 +579,7 @@ class JellyfinRepositoryImpl(
         positionTicks: Long,
         isPaused: Boolean,
     ) {
-        if (ShowShuffleSession.isActive()) {
+        if (ShowShuffleSession.isActive() || shuffleWatchStore.shuffleStopped(itemId.toString())) {
             return
         }
         Timber.d("Posting progress of $itemId, position: $positionTicks")
@@ -683,8 +693,16 @@ class JellyfinRepositoryImpl(
                 }
                 database.setPlayed(jellyfinApi.userId!!, itemId, true)
                 database.setPlaybackPositionTicks(itemId, jellyfinApi.userId!!, 0)
-            } else if (snapshot != null) {
-                val preserved = ShowShuffleStopState.afterStop(snapshot, finished = false)
+            } else {
+                val before =
+                    snapshot
+                        ?: ShuffleWatchSnapshot(
+                            played = false,
+                            playCount = 0,
+                            lastPlayedDate = null,
+                            playbackPositionTicks = 0L,
+                        )
+                val preserved = ShowShuffleStopState.afterStop(before, finished = false)
                 runCatching {
                     jellyfinApi.userDataApi.updateItemUserData(
                         itemId = itemId,

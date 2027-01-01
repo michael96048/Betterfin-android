@@ -98,24 +98,33 @@ class SearchIndexRepository(
         }
         var merged = SearchIndexMerge.applyChanges(existingEntries, changed, emptyList())
         var removalCheckedAt = meta.lastRemovalCheckEpochMs
+        val removedIds = mutableListOf<String>()
         if (startedAt - meta.lastRemovalCheckEpochMs >= REMOVAL_CHECK_INTERVAL_MS) {
             val liveIds = mutableSetOf<String>()
             pageItems(minDateLastSaved = null, idsOnly = true) { page ->
                 ensureCurrent(generation)
                 page.forEach { liveIds += it.id }
             }
-            merged = SearchIndexMerge.dropMissing(merged, liveIds)
+            val kept = SearchIndexMerge.dropMissing(merged, liveIds)
+            val keptIds = kept.map { it.id.lowercase() }.toSet()
+            removedIds += merged.map { it.id }.filter { it.lowercase() !in keptIds }
+            merged = kept
             removalCheckedAt = startedAt
         }
         ensureCurrent(generation)
-        store.replaceAll(
+        store.applyDelta(
             serverId,
             userId,
-            merged,
+            changed,
+            removedIds,
             SearchIndexMeta(serverId, userId, startedAt, removalCheckedAt),
         )
         snapshot.set(SearchIndexSnapshot(serverId, userId, startedAt, merged))
     }
+
+    fun lastSyncEpochMs(): Long = snapshot.get()?.lastSyncEpochMs ?: 0L
+
+    fun hasCachedEntries(): Boolean = currentEntries().isNotEmpty()
 
     suspend fun applyLibraryChange(
         serverId: String,

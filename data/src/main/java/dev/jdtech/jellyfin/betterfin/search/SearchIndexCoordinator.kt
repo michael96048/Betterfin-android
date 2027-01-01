@@ -16,13 +16,41 @@ class SearchIndexCoordinator(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var lastSessionKey: String? = null
+    private var lastBackgroundSyncMs = 0L
 
     fun start() {
         scope.launch { syncCurrent(forceFull = false) }
     }
 
     fun onResume() {
-        scope.launch { syncCurrent(forceFull = false) }
+        scope.launch { syncIfDue() }
+    }
+
+    suspend fun ensureLoaded() {
+        val serverId = appPreferences.getValue(appPreferences.currentServer) ?: return
+        val userId = jellyfinApi.userId?.toString() ?: return
+        index.ensureLoaded(serverId, userId)
+    }
+
+    fun syncInBackground() {
+        scope.launch { syncIfDue() }
+    }
+
+    suspend fun syncIfDue() {
+        val due =
+            SearchSyncPolicy.shouldSyncInBackground(
+                lastSyncEpochMs = index.lastSyncEpochMs(),
+                nowEpochMs = System.currentTimeMillis(),
+                hasCachedEntries = index.hasCachedEntries(),
+            )
+        if (
+            !due &&
+                System.currentTimeMillis() - lastBackgroundSyncMs <
+                    SearchSyncPolicy.MIN_BACKGROUND_SYNC_MS
+        ) {
+            return
+        }
+        syncCurrent(forceFull = false)
     }
 
     suspend fun syncCurrent(forceFull: Boolean) {
@@ -37,11 +65,13 @@ class SearchIndexCoordinator(
                 if (error is CancellationException) throw error
                 Timber.w(error, "Search index sync failed")
             }
+        lastBackgroundSyncMs = System.currentTimeMillis()
     }
 
     suspend fun rebuild() {
         val serverId = appPreferences.getValue(appPreferences.currentServer) ?: return
         val userId = jellyfinApi.userId?.toString() ?: return
         index.clearAndRebuild(serverId, userId)
+        lastBackgroundSyncMs = System.currentTimeMillis()
     }
 }

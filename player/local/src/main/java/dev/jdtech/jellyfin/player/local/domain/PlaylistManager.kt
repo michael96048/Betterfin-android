@@ -163,14 +163,7 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
                         val item = items[itemIndex]
                         if (playerItems.firstOrNull { it.itemId == item.id } == null) {
                             try {
-                                item.toPlayerItem(
-                                    null,
-                                    dev.jdtech.jellyfin.betterfin.playback.ResumeStart
-                                        .nextQueueStartMs(
-                                            item.playbackPositionTicks,
-                                            ShowShuffleSession.isActive(),
-                                        ),
-                                )
+                                item.toPlayerItem(null, resumePositionMs(item))
                             } catch (e: Exception) {
                                 Timber.e("Failed to retrieve previous player item: $e")
                                 null
@@ -204,14 +197,7 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
                         val item = items[itemIndex]
                         if (playerItems.firstOrNull { it.itemId == item.id } == null) {
                             try {
-                                item.toPlayerItem(
-                                    null,
-                                    dev.jdtech.jellyfin.betterfin.playback.ResumeStart
-                                        .nextQueueStartMs(
-                                            item.playbackPositionTicks,
-                                            ShowShuffleSession.isActive(),
-                                        ),
-                                )
+                                item.toPlayerItem(null, resumePositionMs(item))
                             } catch (e: Exception) {
                                 Timber.e("Failed to retrieve next player item: $e")
                                 null
@@ -233,6 +219,20 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
 
     fun setCurrentMediaItemIndex(itemId: UUID) {
         currentItemIndex = items.indexOfFirst { it.id == itemId }
+    }
+
+    private suspend fun resumePositionMs(item: FindroidItem): Long {
+        val ticks =
+            if (item is FindroidEpisode) {
+                runCatching { repository.getEpisode(item.id).playbackPositionTicks }
+                    .getOrDefault(item.playbackPositionTicks)
+            } else {
+                item.playbackPositionTicks
+            }
+        return dev.jdtech.jellyfin.betterfin.playback.ResumeStart.nextQueueStartMs(
+            ticks,
+            ShowShuffleSession.isActive(),
+        )
     }
 
     private suspend fun FindroidItem.toPlayerItem(

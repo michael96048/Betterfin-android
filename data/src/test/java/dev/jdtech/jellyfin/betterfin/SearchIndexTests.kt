@@ -1,10 +1,13 @@
 package dev.jdtech.jellyfin.betterfin
 
+import dev.jdtech.jellyfin.betterfin.playback.ResumeStart
 import dev.jdtech.jellyfin.betterfin.search.SearchDebounce
 import dev.jdtech.jellyfin.betterfin.search.SearchIndexEntry
 import dev.jdtech.jellyfin.betterfin.search.SearchIndexMerge
 import dev.jdtech.jellyfin.betterfin.search.SearchMatcher
 import dev.jdtech.jellyfin.betterfin.search.SearchSyncClock
+import dev.jdtech.jellyfin.betterfin.search.SearchSyncPolicy
+import dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleSession
 import dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleStopState
 import dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleWatchFilter
 import dev.jdtech.jellyfin.betterfin.shuffle.ShuffleWatchSnapshot
@@ -39,6 +42,44 @@ class SearchIndexTests {
         assertFalse(SearchDebounce.shouldSearch(" b "))
         assertTrue(SearchDebounce.shouldSearch("bo"))
         assertEquals(300L, SearchDebounce.PAUSE_MS)
+        assertEquals(8_000L, SearchDebounce.SERVER_TIMEOUT_MS)
+    }
+
+    @Test
+    fun backgroundSearchSyncRunsOnlyOccasionally() {
+        assertTrue(SearchSyncPolicy.shouldSyncInBackground(0L, 1_000L, hasCachedEntries = false))
+        assertFalse(
+            SearchSyncPolicy.shouldSyncInBackground(
+                lastSyncEpochMs = 1_000L,
+                nowEpochMs = 1_000L + 60_000L,
+                hasCachedEntries = true,
+            ),
+        )
+        assertTrue(
+            SearchSyncPolicy.shouldSyncInBackground(
+                lastSyncEpochMs = 1_000L,
+                nowEpochMs = 1_000L + SearchSyncPolicy.MIN_BACKGROUND_SYNC_MS,
+                hasCachedEntries = true,
+            ),
+        )
+    }
+
+    @Test
+    fun nextEpisodeResumeUsesSavedPositionUnlessShuffling() {
+        assertEquals(12_000L, ResumeStart.nextQueueStartMs(120_000_000L, shuffleActive = false))
+        assertEquals(0L, ResumeStart.nextQueueStartMs(120_000_000L, shuffleActive = true))
+    }
+
+    @Test
+    fun shuffleSessionTracksOnlyStartedEpisodes() {
+        val first = UUID.fromString("11111111-1111-1111-1111-111111111111")
+        val second = UUID.fromString("22222222-2222-2222-2222-222222222222")
+        ShowShuffleSession.begin(listOf(first, second))
+        ShowShuffleSession.markStarted(first)
+        assertTrue(ShowShuffleSession.hasStarted(first))
+        assertFalse(ShowShuffleSession.hasStarted(second))
+        ShowShuffleSession.end()
+        assertFalse(ShowShuffleSession.hasStarted(first))
     }
 
     @Test
