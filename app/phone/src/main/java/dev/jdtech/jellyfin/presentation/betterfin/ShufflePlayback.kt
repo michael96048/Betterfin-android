@@ -3,6 +3,9 @@ package dev.jdtech.jellyfin.presentation.betterfin
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.util.TypedValue
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.jdtech.jellyfin.PlayerActivity
 import dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleResume
@@ -50,7 +53,17 @@ fun startShufflePlayback(context: Context, ids: List<UUID>, shuffleKey: String) 
             }
             .create()
     dialog.setOnShowListener {
-        dialog.getButton(DialogInterface.BUTTON_POSITIVE)?.requestFocus()
+        val resumeButton = dialog.getButton(DialogInterface.BUTTON_POSITIVE)
+        resumeButton?.requestFocus()
+        val primary = themeColor(context, androidx.appcompat.R.attr.colorPrimary)
+        val onPrimary = themeColor(context, com.google.android.material.R.attr.colorOnPrimary)
+        if (resumeButton is MaterialButton) {
+            resumeButton.backgroundTintList = ColorStateList.valueOf(primary)
+            resumeButton.setTextColor(onPrimary)
+        } else if (resumeButton != null) {
+            resumeButton.backgroundTintList = ColorStateList.valueOf(primary)
+            resumeButton.setTextColor(onPrimary)
+        }
     }
     dialog.show()
 }
@@ -75,4 +88,10 @@ private fun launchShuffle(
     }
     intent.putStringArrayListExtra("shuffleIds", ArrayList(ids.map { it.toString() }))
     context.startActivity(intent)
+}
+
+private fun themeColor(context: Context, attr: Int): Int {
+    val value = TypedValue()
+    context.theme.resolveAttribute(attr, value, true)
+    return value.data
 }

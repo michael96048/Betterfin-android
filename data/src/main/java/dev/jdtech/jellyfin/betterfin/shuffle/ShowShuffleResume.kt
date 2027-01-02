@@ -23,6 +23,12 @@ object ShowShuffleResume {
         return true
     }
 
+    fun shouldReplaceResumePoint(previousTicks: Long?, nextTicks: Long): Boolean {
+        if (nextTicks <= 0L) return false
+        if (previousTicks == null || previousTicks <= 0L) return true
+        return nextTicks + 10_000_000L >= previousTicks
+    }
+
     fun queueForResume(resumeEpisodeId: UUID, freshQueue: List<UUID>): List<UUID> {
         return listOf(resumeEpisodeId) + freshQueue.filter { it != resumeEpisodeId }
     }

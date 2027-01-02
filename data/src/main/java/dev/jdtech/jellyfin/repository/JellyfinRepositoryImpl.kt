@@ -331,42 +331,47 @@ class JellyfinRepositoryImpl(
                                     maxStreamingBitrate = streamingBitrate,
                                     codecProfiles = emptyList(),
                                     containerProfiles = emptyList(),
-                                    directPlayProfiles = emptyList(),
+                                    directPlayProfiles =
+                                        listOf(
+                                            org.jellyfin.sdk.model.api.DirectPlayProfile(
+                                                container = "mp4,m4v,mov,mkv,webm,avi,ts,mpegts",
+                                                type =
+                                                    org.jellyfin.sdk.model.api.DlnaProfileType
+                                                        .VIDEO,
+                                                videoCodec = "h264,hevc,vp8,vp9,av1",
+                                                audioCodec = "aac,mp3,ac3,eac3,opus,flac,vorbis",
+                                            ),
+                                        ),
                                     transcodingProfiles =
-                                        if (sessionCap != null) {
-                                            listOf(
-                                                org.jellyfin.sdk.model.api.TranscodingProfile(
-                                                    container = "ts",
-                                                    type =
-                                                        org.jellyfin.sdk.model.api.DlnaProfileType
-                                                            .VIDEO,
-                                                    videoCodec = "h264",
-                                                    audioCodec = "aac",
-                                                    protocol =
-                                                        org.jellyfin.sdk.model.api
-                                                            .MediaStreamProtocol
-                                                            .HLS,
-                                                    estimateContentLength = false,
-                                                    enableMpegtsM2TsMode = false,
-                                                    transcodeSeekInfo =
-                                                        org.jellyfin.sdk.model.api.TranscodeSeekInfo
-                                                            .AUTO,
-                                                    copyTimestamps = false,
-                                                    context =
-                                                        org.jellyfin.sdk.model.api.EncodingContext
-                                                            .STREAMING,
-                                                    enableSubtitlesInManifest = false,
-                                                    maxAudioChannels = null,
-                                                    minSegments = 0,
-                                                    segmentLength = 0,
-                                                    breakOnNonKeyFrames = null,
-                                                    conditions = emptyList(),
-                                                    enableAudioVbrEncoding = true,
-                                                ),
-                                            )
-                                        } else {
-                                            emptyList()
-                                        },
+                                        listOf(
+                                            org.jellyfin.sdk.model.api.TranscodingProfile(
+                                                container = "ts",
+                                                type =
+                                                    org.jellyfin.sdk.model.api.DlnaProfileType
+                                                        .VIDEO,
+                                                videoCodec = "h264",
+                                                audioCodec = "aac",
+                                                protocol =
+                                                    org.jellyfin.sdk.model.api.MediaStreamProtocol
+                                                        .HLS,
+                                                estimateContentLength = false,
+                                                enableMpegtsM2TsMode = false,
+                                                transcodeSeekInfo =
+                                                    org.jellyfin.sdk.model.api.TranscodeSeekInfo
+                                                        .AUTO,
+                                                copyTimestamps = false,
+                                                context =
+                                                    org.jellyfin.sdk.model.api.EncodingContext
+                                                        .STREAMING,
+                                                enableSubtitlesInManifest = false,
+                                                maxAudioChannels = null,
+                                                minSegments = 0,
+                                                segmentLength = 0,
+                                                breakOnNonKeyFrames = null,
+                                                conditions = emptyList(),
+                                                enableAudioVbrEncoding = true,
+                                            ),
+                                        ),
                                     subtitleProfiles =
                                         listOf(
                                             SubtitleProfile("srt", SubtitleDeliveryMethod.EXTERNAL),
@@ -438,6 +443,174 @@ class JellyfinRepositoryImpl(
                 ""
             }
         }
+
+    override suspend fun resolvePlaybackStream(
+        itemId: UUID,
+        mediaSourceId: String,
+        startPositionMs: Long,
+    ): dev.jdtech.jellyfin.betterfin.playback.ResolvedPlaybackStream =
+        withContext(Dispatchers.IO) {
+            val savedMs = startPositionMs.coerceAtLeast(0L)
+            val initial = postedPlaybackInfo(itemId, mediaSourceId, startTimeTicks = 0L, true)
+            val initialSource =
+                initial.mediaSources.firstOrNull { it.id == mediaSourceId }
+                    ?: initial.mediaSources.firstOrNull()
+            val container = initialSource?.container.orEmpty()
+            val serverStart =
+                dev.jdtech.jellyfin.betterfin.playback.ResumeStart.shouldServerStart(
+                    supportsDirectPlay = initialSource?.supportsDirectPlay == true,
+                    container = container,
+                    positionMs = savedMs,
+                )
+            val requestStartMs =
+                dev.jdtech.jellyfin.betterfin.playback.ResumeStart.requestStartMs(
+                    savedMs,
+                    directPlay = !serverStart,
+                )
+            val info =
+                if (serverStart) {
+                    postedPlaybackInfo(
+                        itemId,
+                        mediaSourceId,
+                        startTimeTicks =
+                            dev.jdtech.jellyfin.betterfin.playback.ResumeStart.msToTicks(
+                                requestStartMs,
+                            ),
+                        enableDirectPlay = false,
+                    )
+                } else {
+                    initial
+                }
+            val source =
+                info.mediaSources.firstOrNull { it.id == mediaSourceId }
+                    ?: info.mediaSources.firstOrNull()
+            val playSessionId = info.playSessionId.orEmpty()
+            val durationMs =
+                dev.jdtech.jellyfin.betterfin.playback.ResumeStart.ticksToMs(
+                    source?.runTimeTicks ?: 0L,
+                )
+            val directPlay = !serverStart && source?.supportsDirectPlay == true
+            val url =
+                if (directPlay) {
+                    jellyfinApi.videoApi.getVideoStreamUrl(
+                        itemId = itemId,
+                        static = true,
+                        mediaSourceId = source?.id ?: mediaSourceId,
+                        container = source?.container,
+                        tag = source?.eTag,
+                    )
+                } else {
+                    val transcodingUrl = source?.transcodingUrl
+                    val raw =
+                        if (!transcodingUrl.isNullOrBlank()) {
+                            jellyfinApi.api.createUrl(transcodingUrl, ignorePathParameters = true)
+                        } else {
+                            jellyfinApi.videoApi.getVideoStreamUrl(
+                                itemId = itemId,
+                                static = false,
+                                mediaSourceId = source?.id ?: mediaSourceId,
+                                videoCodec = "h264",
+                                audioCodec = "aac",
+                                startTimeTicks =
+                                    dev.jdtech.jellyfin.betterfin.playback.ResumeStart.msToTicks(
+                                        requestStartMs,
+                                    ),
+                                playSessionId = playSessionId.ifBlank { null },
+                            )
+                        }
+                    dev.jdtech.jellyfin.betterfin.playback.StreamStart.withStartTimeTicks(
+                        raw,
+                        dev.jdtech.jellyfin.betterfin.playback.ResumeStart.msToTicks(
+                            requestStartMs,
+                        ),
+                        playSessionId,
+                    )
+                }
+            dev.jdtech.jellyfin.betterfin.playback.ResolvedPlaybackStream(
+                url = url,
+                directPlay = directPlay,
+                requestStartMs = if (directPlay) savedMs else requestStartMs,
+                playSessionId = playSessionId,
+                durationMs = durationMs,
+                container = source?.container ?: container,
+                mediaSourceId = source?.id ?: mediaSourceId,
+            )
+        }
+
+    private suspend fun postedPlaybackInfo(
+        itemId: UUID,
+        mediaSourceId: String,
+        startTimeTicks: Long,
+        enableDirectPlay: Boolean,
+    ) =
+        jellyfinApi.mediaInfoApi
+            .getPostedPlaybackInfo(
+                itemId,
+                PlaybackInfoDto(
+                    userId = jellyfinApi.userId!!,
+                    mediaSourceId = mediaSourceId,
+                    startTimeTicks = startTimeTicks,
+                    enableDirectPlay = enableDirectPlay,
+                    enableDirectStream = !enableDirectPlay,
+                    enableTranscoding = true,
+                    allowVideoStreamCopy = true,
+                    allowAudioStreamCopy = true,
+                    deviceProfile = playbackDeviceProfile(),
+                    maxStreamingBitrate =
+                        SessionBitrateStore.apply(
+                            SessionBitrateStore.sessionMaxBitrateBps ?: 1_000_000_000,
+                        ),
+                ),
+            )
+            .content
+
+    private fun playbackDeviceProfile(): DeviceProfile {
+        val streamingBitrate =
+            SessionBitrateStore.apply(SessionBitrateStore.sessionMaxBitrateBps ?: 1_000_000_000)
+        return DeviceProfile(
+            name = "Betterfin",
+            maxStaticBitrate = streamingBitrate,
+            maxStreamingBitrate = streamingBitrate,
+            codecProfiles = emptyList(),
+            containerProfiles = emptyList(),
+            directPlayProfiles =
+                listOf(
+                    org.jellyfin.sdk.model.api.DirectPlayProfile(
+                        container = "mp4,m4v,mov,mkv,webm,avi,ts,mpegts",
+                        type = org.jellyfin.sdk.model.api.DlnaProfileType.VIDEO,
+                        videoCodec = "h264,hevc,vp8,vp9,av1",
+                        audioCodec = "aac,mp3,ac3,eac3,opus,flac,vorbis",
+                    ),
+                ),
+            transcodingProfiles =
+                listOf(
+                    org.jellyfin.sdk.model.api.TranscodingProfile(
+                        container = "ts",
+                        type = org.jellyfin.sdk.model.api.DlnaProfileType.VIDEO,
+                        videoCodec = "h264",
+                        audioCodec = "aac",
+                        protocol = org.jellyfin.sdk.model.api.MediaStreamProtocol.HLS,
+                        estimateContentLength = false,
+                        enableMpegtsM2TsMode = false,
+                        transcodeSeekInfo = org.jellyfin.sdk.model.api.TranscodeSeekInfo.AUTO,
+                        copyTimestamps = false,
+                        context = org.jellyfin.sdk.model.api.EncodingContext.STREAMING,
+                        enableSubtitlesInManifest = false,
+                        maxAudioChannels = null,
+                        minSegments = 0,
+                        segmentLength = 0,
+                        breakOnNonKeyFrames = null,
+                        conditions = emptyList(),
+                        enableAudioVbrEncoding = true,
+                    ),
+                ),
+            subtitleProfiles =
+                listOf(
+                    SubtitleProfile("srt", SubtitleDeliveryMethod.EXTERNAL),
+                    SubtitleProfile("ass", SubtitleDeliveryMethod.EXTERNAL),
+                ),
+        )
+    }
 
     override suspend fun getSegments(itemId: UUID): List<FindroidSegment> =
         withContext(Dispatchers.IO) {

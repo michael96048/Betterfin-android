@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.betterfin
 
 import dev.jdtech.jellyfin.betterfin.playback.PlayerControlTouch
 import dev.jdtech.jellyfin.betterfin.playback.ResumeStart
+import dev.jdtech.jellyfin.betterfin.playback.StreamStart
 import dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleResume
 import dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleSession
 import dev.jdtech.jellyfin.betterfin.shuffle.ShuffleResumePoint
@@ -38,6 +39,47 @@ class ResumeAndShuffleTests {
         assertTrue(ResumeStart.shouldSeekToSaved(0L, 200_000L))
         assertEquals(120_000_000L, ResumeStart.resolvedTicks(null, 120_000_000L))
         assertEquals(80_000_000L, ResumeStart.resolvedTicks(80_000_000L, 120_000_000L))
+    }
+
+    @Test
+    fun remuxAndTranscodeRequestStartTimeTicksTenSecondsEarly() {
+        assertEquals(190_000L, ResumeStart.requestStartMs(200_000L, directPlay = false))
+        assertEquals(200_000L, ResumeStart.requestStartMs(200_000L, directPlay = true))
+        assertEquals(0L, ResumeStart.requestStartMs(4_000L, directPlay = false))
+        assertTrue(ResumeStart.shouldServerStart(false, "mp4", 0L))
+        assertTrue(ResumeStart.shouldServerStart(true, "mkv", 200_000L))
+        assertFalse(ResumeStart.shouldServerStart(true, "mp4", 200_000L))
+        assertFalse(ResumeStart.shouldServerStart(true, "mkv", 0L))
+        assertEquals(
+            2_000_000_000L,
+            ResumeStart.msToTicks(ResumeStart.ticksToMs(2_000_000_000L)),
+        )
+        val url =
+            StreamStart.withStartTimeTicks(
+                "https://media.example/videos/1/master.m3u8?PlaySessionId=old&foo=1",
+                1_900_000_000L,
+                "session-2",
+            )
+        assertTrue(url.contains("StartTimeTicks=1900000000"))
+        assertTrue(url.contains("PlaySessionId=session-2"))
+        assertFalse(url.contains("PlaySessionId=old"))
+        assertTrue(StreamStart.isHls(url))
+    }
+
+    @Test
+    fun relativeRemuxTimelineSeeksByTheEarlyOffset() {
+        assertTrue(ResumeStart.timelineRelativeToRequest(false, 610_000L, 1_200_000L, 590_000L))
+        assertEquals(10_000L, ResumeStart.playerSeekTargetMs(600_000L, 590_000L, true))
+        assertEquals(600_000L, ResumeStart.playerSeekTargetMs(600_000L, 590_000L, false))
+        assertEquals(600_000L, ResumeStart.absolutePositionMs(10_000L, 590_000L, true))
+        assertTrue(ResumeStart.shouldHoldProgressReport(0L, 200_000L, resumeSettled = false))
+    }
+
+    @Test
+    fun shuffleResumePointIsNotReplacedByAnEarlierLanding() {
+        assertFalse(ShowShuffleResume.shouldReplaceResumePoint(354_500_000L, 211_000_000L))
+        assertTrue(ShowShuffleResume.shouldReplaceResumePoint(354_500_000L, 360_000_000L))
+        assertTrue(ShowShuffleResume.shouldReplaceResumePoint(null, 211_000_000L))
     }
 
     @Test

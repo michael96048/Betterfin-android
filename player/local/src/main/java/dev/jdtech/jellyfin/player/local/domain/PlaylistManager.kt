@@ -254,6 +254,12 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
             } else {
                 mediaSources[mediaSourceIndex]
             }
+        val resolved =
+            if (mediaSource.type == FindroidSourceType.LOCAL) {
+                null
+            } else {
+                repository.resolvePlaybackStream(id, mediaSource.id, playbackPosition)
+            }
         val externalSubtitles =
             mediaSource.mediaStreams
                 .filter { mediaStream ->
@@ -294,9 +300,14 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
         return PlayerItem(
             name = name,
             itemId = id,
-            mediaSourceId = mediaSource.id,
-            mediaSourceUri = mediaSource.path,
+            mediaSourceId = resolved?.mediaSourceId ?: mediaSource.id,
+            mediaSourceUri = resolved?.url ?: mediaSource.path,
             playbackPosition = playbackPosition,
+            serverSideStart = resolved?.directPlay == false,
+            requestStartMs = resolved?.requestStartMs ?: 0L,
+            itemDurationMs = resolved?.durationMs ?: 0L,
+            playSessionId = resolved?.playSessionId.orEmpty(),
+            container = resolved?.container.orEmpty(),
             parentIndexNumber = if (this is FindroidEpisode) parentIndexNumber else null,
             indexNumber = if (this is FindroidEpisode) indexNumber else null,
             indexNumberEnd = if (this is FindroidEpisode) indexNumberEnd else null,

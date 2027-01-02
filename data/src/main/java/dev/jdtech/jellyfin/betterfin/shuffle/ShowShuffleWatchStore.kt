@@ -101,6 +101,8 @@ class ShowShuffleWatchStore(context: Context) {
         runtimeTicks: Long,
     ) {
         if (shuffleKey.isBlank() || episodeId.isBlank() || positionTicks <= 0L) return
+        val previous = resumePoint(shuffleKey)?.positionTicks
+        if (!ShowShuffleResume.shouldReplaceResumePoint(previous, positionTicks)) return
         prefs
             .edit()
             .putString(resumeEpisodeKey(shuffleKey), episodeId.lowercase())

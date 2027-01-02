@@ -90,6 +90,12 @@ interface JellyfinRepository {
 
     suspend fun getStreamUrl(itemId: UUID, mediaSourceId: String): String
 
+    suspend fun resolvePlaybackStream(
+        itemId: UUID,
+        mediaSourceId: String,
+        startPositionMs: Long,
+    ): dev.jdtech.jellyfin.betterfin.playback.ResolvedPlaybackStream
+
     suspend fun getDownloadUrl(
         itemId: UUID,
         mediaSourceId: String,
