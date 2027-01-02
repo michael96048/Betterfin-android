@@ -18,8 +18,11 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class MainViewModel
 @Inject
-constructor(private val appPreferences: AppPreferences, private val database: ServerDatabaseDao) :
-    ViewModel() {
+constructor(
+    private val appPreferences: AppPreferences,
+    private val database: ServerDatabaseDao,
+    private val localStore: dev.jdtech.jellyfin.betterfin.prefs.BetterfinLocalStore,
+) : ViewModel() {
     private val _state = MutableStateFlow(MainState())
     val state = _state.asStateFlow()
 
@@ -123,7 +126,12 @@ constructor(private val appPreferences: AppPreferences, private val database: Se
                     it.accessToken,
                 )
             }
-        if (saved.size == 1) {
+        if (
+            dev.jdtech.jellyfin.betterfin.session.LaunchSession.shouldRestoreLastUser(
+                signedOut = localStore.signedOut(),
+                savedUserCount = saved.size,
+            )
+        ) {
             database.updateServerCurrentUser(serverId, saved.first().id)
         } else if (current != null) {
             database.clearServerCurrentUser(serverId)

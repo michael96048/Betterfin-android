@@ -31,6 +31,8 @@ class SetupRepositoryImpl(
     private val jellyfinApi: JellyfinApi,
     private val database: ServerDatabaseDao,
     private val appPreferences: AppPreferences,
+    private val localStore: dev.jdtech.jellyfin.betterfin.prefs.BetterfinLocalStore,
+    private val searchIndexCoordinator: dev.jdtech.jellyfin.betterfin.search.SearchIndexCoordinator,
 ) : SetupRepository {
     override fun discoverServers(): Flow<ServerDiscoveryInfo> {
         return jellyfinApi.jellyfin.discovery.discoverLocalServers()
@@ -64,6 +66,10 @@ class SetupRepositoryImpl(
         }
 
     override suspend fun setCurrentServer(serverId: String) {
+        val previousServer = appPreferences.getValue(appPreferences.currentServer)
+        if (previousServer != null && previousServer != serverId) {
+            searchIndexCoordinator.clearForSessionChange()
+        }
         val serverWithAddressAndUser = database.getServerWithAddressAndUser(serverId) ?: return
         val serverAddress = serverWithAddressAndUser.address ?: return
         val user = serverWithAddressAndUser.user
@@ -279,6 +285,8 @@ class SetupRepositoryImpl(
     override suspend fun clearCurrentUser() {
         val server = getCurrentServer() ?: return
         database.clearServerCurrentUser(server.id)
+        localStore.setSignedOut(true)
+        searchIndexCoordinator.clearForSessionChange()
         jellyfinApi.apply {
             api.update(accessToken = null)
             userId = null
@@ -288,6 +296,9 @@ class SetupRepositoryImpl(
     override suspend fun setCurrentUser(userId: UUID) {
         val server = getCurrentServer() ?: return
         val user = database.getUser(userId) ?: return
+        val switched = server.currentUserId != null && server.currentUserId != user.id
+        localStore.setSignedOut(false)
+        if (switched) searchIndexCoordinator.clearForSessionChange()
         server.currentUserId = user.id
         database.updateServer(server)
 

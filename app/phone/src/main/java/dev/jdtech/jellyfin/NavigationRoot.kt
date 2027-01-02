@@ -151,7 +151,8 @@ fun NavigationRoot(
             // Setup completed: discard the setup flow and land on Home.
             navigator.navigateHome()
         } else {
-            // Setup became incomplete: restart the setup flow at the appropriate screen.
+            // Setup became incomplete: reset both graphs so UsersRoute exists once.
+            navigator.navigateHome()
             setupBackStack.clear()
             setupBackStack.add(setupStartRoute)
         }
@@ -313,7 +314,9 @@ private fun SetupNavigation(
     permissionViewModel: PermissionViewModel,
     permissionApplicable: Boolean,
 ) {
-    val navigate: (NavKey) -> Unit = backStack::add
+    val navigate: (NavKey) -> Unit = { route ->
+        if (backStack.lastOrNull() != route) backStack.add(route)
+    }
     val goBack: () -> Unit = { backStack.removeLastOrNull() }
     val navigateOrReuse: (NavKey) -> Unit = backStack::navigateOrReuse
 
@@ -583,7 +586,7 @@ private fun EntryProviderScope<NavKey>.mainEntries(
                     navigator.navigate(SettingsFileEditRoute(filePath = filePath))
                 },
             navigateToServers = dropUnlessResumed { navigator.navigate(ServersRoute) },
-            navigateToUsers = dropUnlessResumed { navigator.navigate(UsersRoute) },
+            navigateToUsers = dropUnlessResumed { navigator.navigateOrReuse(UsersRoute) },
             navigateToAbout = dropUnlessResumed { navigator.navigate(AboutRoute) },
             navigateToFeedback = dropUnlessResumed { navigator.navigate(FeedbackRoute) },
             navigateToHomeRows = dropUnlessResumed { navigator.navigate(HomeRowsRoute) },

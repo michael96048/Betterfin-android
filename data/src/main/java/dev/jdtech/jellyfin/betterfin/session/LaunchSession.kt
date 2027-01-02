@@ -8,4 +8,8 @@ object LaunchSession {
     fun shouldShowUserPicker(userId: String?, accessToken: String?): Boolean {
         return !savedSessionValid(userId, accessToken)
     }
+
+    fun shouldRestoreLastUser(signedOut: Boolean, savedUserCount: Int): Boolean {
+        return !signedOut && savedUserCount == 1
+    }
 }

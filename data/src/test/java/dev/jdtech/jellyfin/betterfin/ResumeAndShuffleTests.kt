@@ -5,8 +5,10 @@ import dev.jdtech.jellyfin.betterfin.playback.PlaybackTarget
 import dev.jdtech.jellyfin.betterfin.playback.PlayerControlTouch
 import dev.jdtech.jellyfin.betterfin.playback.ResumeStart
 import dev.jdtech.jellyfin.betterfin.playback.StreamStart
+import dev.jdtech.jellyfin.betterfin.search.SearchIndexSession
 import dev.jdtech.jellyfin.betterfin.server.ServerDisplayName
 import dev.jdtech.jellyfin.betterfin.session.LaunchSession
+import dev.jdtech.jellyfin.betterfin.session.SetupNavReset
 import dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleResume
 import dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleSession
 import dev.jdtech.jellyfin.betterfin.shuffle.ShuffleResumePoint
@@ -328,5 +330,41 @@ class ResumeAndShuffleTests {
         assertEquals("Saved", ServerDisplayName.choose(" ", "Saved"))
         assertEquals("", ServerDisplayName.choose("https://media.example", "https://media.example"))
         assertEquals("Saved", ServerDisplayName.choose("media.example", "Saved"))
+    }
+
+    @Test
+    fun signOutResetsUsersRouteOnceAndDoesNotRestoreTheSignedOutUser() {
+        assertEquals(listOf("UsersRoute"), SetupNavReset.singleUsersStack())
+        assertEquals(
+            listOf("HomeRoute", "UsersRoute"),
+            SetupNavReset.launchSingleTop(listOf("HomeRoute", "UsersRoute"), "UsersRoute"),
+        )
+        assertEquals(
+            listOf("HomeRoute", "SettingsRoute", "UsersRoute"),
+            SetupNavReset.launchSingleTop(listOf("HomeRoute", "SettingsRoute"), "UsersRoute"),
+        )
+        assertFalse(LaunchSession.shouldRestoreLastUser(signedOut = true, savedUserCount = 1))
+        assertTrue(LaunchSession.shouldRestoreLastUser(signedOut = false, savedUserCount = 1))
+    }
+
+    @Test
+    fun searchIndexIsKeptWhenStartupSessionIsBrieflyMissing() {
+        assertFalse(SearchIndexSession.shouldSync(serverId = "server", userId = null))
+        assertFalse(
+            SearchIndexSession.shouldClear(
+                sessionMissing = true,
+                explicitSignOut = false,
+                userSwitched = false,
+                serverChanged = false,
+            ),
+        )
+        assertTrue(
+            SearchIndexSession.shouldClear(
+                sessionMissing = true,
+                explicitSignOut = true,
+                userSwitched = false,
+                serverChanged = false,
+            ),
+        )
     }
 }

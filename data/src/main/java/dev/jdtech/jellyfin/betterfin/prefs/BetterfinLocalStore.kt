@@ -35,6 +35,12 @@ class BetterfinLocalStore(context: Context) {
 
     fun upgradeWatchIds(): Set<String> = prefs.getStringSet(KEY_UPGRADE_WATCH, emptySet()).orEmpty()
 
+    fun signedOut(): Boolean = prefs.getBoolean(KEY_SIGNED_OUT, false)
+
+    fun setSignedOut(signedOut: Boolean) {
+        prefs.edit().putBoolean(KEY_SIGNED_OUT, signedOut).apply()
+    }
+
     fun whoWatchingEnabled(): Boolean = prefs.getBoolean(KEY_WHO_WATCHING, true)
 
     fun setWhoWatchingEnabled(enabled: Boolean) {
@@ -215,6 +221,7 @@ class BetterfinLocalStore(context: Context) {
         private const val KEY_LAST_CRASH = "last_crash"
         private const val KEY_PINNED_PLAYLISTS = "pinned_playlists"
         private const val KEY_PENDING_WATCHED = "pending_watched"
+        private const val KEY_SIGNED_OUT = "signed_out"
 
         private fun shuffleKey(episodeId: String) = "shuffle_${episodeId.lowercase()}"
 

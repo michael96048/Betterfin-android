@@ -53,9 +53,18 @@ class SearchIndexCoordinator(
         syncCurrent(forceFull = false)
     }
 
+    fun clearForSessionChange() {
+        index.clearAll()
+        lastSessionKey = null
+        lastBackgroundSyncMs = 0L
+    }
+
     suspend fun syncCurrent(forceFull: Boolean) {
-        val serverId = appPreferences.getValue(appPreferences.currentServer) ?: return
-        val userId = jellyfinApi.userId?.toString() ?: return
+        val serverId = appPreferences.getValue(appPreferences.currentServer)
+        val userId = jellyfinApi.userId?.toString()
+        if (!SearchIndexSession.shouldSync(serverId, userId)) return
+        serverId ?: return
+        userId ?: return
         val key = "$serverId|$userId"
         val switched = lastSessionKey != null && lastSessionKey != key
         lastSessionKey = key
