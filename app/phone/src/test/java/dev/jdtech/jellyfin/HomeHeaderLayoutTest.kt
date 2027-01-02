@@ -1,17 +1,27 @@
 package dev.jdtech.jellyfin
 
 import android.app.Application
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,7 +54,7 @@ class HomeHeaderLayoutTest {
     @get:Rule val composeRule = createComposeRule()
 
     @Test
-    fun serverPillWidthStaysFixedAndCaptionDoesNotOverlapTheFin() {
+    fun serverPillMatches0923InLoadingAndSettledStates() {
         var loading by mutableStateOf(true)
         var caption by mutableStateOf("")
         composeRule.setContent {
@@ -62,49 +72,25 @@ class HomeHeaderLayoutTest {
                             onSearchClick = {},
                             onUserClick = {},
                         )
-                        Surface(
-                            onClick = {},
-                            modifier = Modifier.height(56.dp).testTag("reference-pill"),
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        ) {
-                            Row(
-                                modifier =
-                                    Modifier.padding(horizontal = MaterialTheme.spacings.medium),
-                                horizontalArrangement =
-                                    Arrangement.spacedBy(MaterialTheme.spacings.small),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Image(
-                                    painter = painterResource(CoreR.drawable.ic_logo),
-                                    contentDescription = null,
-                                    modifier = Modifier.height(28.dp).aspectRatio(256f / 101f),
-                                )
-                                Text(
-                                    text = "Jellyfin",
-                                    maxLines = 1,
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                            }
-                        }
+                        Reference0923Header(isLoading = loading)
                     }
                 }
             }
         }
         composeRule.waitForIdle()
-        val loadingWidth = composeRule.onNodeWithTag("server-pill").getUnclippedBoundsInRoot().width
-        val referenceWidth =
+        val referenceLoadingWidth =
             composeRule.onNodeWithTag("reference-pill").getUnclippedBoundsInRoot().width
-        assertEquals(referenceWidth.value, loadingWidth.value, 0.5f)
+        assertMatchesReference(loading = true)
 
         composeRule.runOnIdle {
             loading = false
             caption = "Jinks"
         }
         composeRule.waitForIdle()
-        val settledWidth = composeRule.onNodeWithTag("server-pill").getUnclippedBoundsInRoot().width
-        assertEquals(loadingWidth.value, settledWidth.value, 0.5f)
-        assertEquals(referenceWidth.value, settledWidth.value, 0.5f)
+        val referenceSettledWidth =
+            composeRule.onNodeWithTag("reference-pill").getUnclippedBoundsInRoot().width
+        assertMatchesReference(loading = false)
+        assertEquals(referenceLoadingWidth.value, referenceSettledWidth.value, 0.5f)
 
         val captionBounds =
             composeRule
@@ -114,13 +100,104 @@ class HomeHeaderLayoutTest {
             composeRule
                 .onNodeWithTag("server-fin", useUnmergedTree = true)
                 .getUnclippedBoundsInRoot()
-        val overlaps =
-            captionBounds.left < finBounds.right &&
-                captionBounds.right > finBounds.left &&
-                captionBounds.top < finBounds.bottom &&
-                captionBounds.bottom > finBounds.top
-        assertTrue("caption must sit fully above the fin", !overlaps)
-        assertTrue(captionBounds.bottom.value <= finBounds.top.value + 0.5f)
-        composeRule.onNodeWithTag("server-caption", useUnmergedTree = true).assertExists()
+        assertTrue(
+            "caption must sit fully above the fin",
+            captionBounds.bottom.value <= finBounds.top.value + 0.5f,
+        )
+    }
+
+    private fun assertMatchesReference(loading: Boolean) {
+        val currentPill = composeRule.onNodeWithTag("server-pill").getUnclippedBoundsInRoot()
+        val referencePill = composeRule.onNodeWithTag("reference-pill").getUnclippedBoundsInRoot()
+        val currentFin =
+            composeRule
+                .onNodeWithTag("server-fin", useUnmergedTree = true)
+                .getUnclippedBoundsInRoot()
+        val referenceFin =
+            composeRule
+                .onNodeWithTag("reference-fin", useUnmergedTree = true)
+                .getUnclippedBoundsInRoot()
+        assertEquals(
+            "pill width loading=$loading",
+            referencePill.width.value,
+            currentPill.width.value,
+            0.5f,
+        )
+        val currentFinOffset = currentFin.top.value - currentPill.top.value
+        val referenceFinOffset = referenceFin.top.value - referencePill.top.value
+        assertEquals(
+            "fin y-offset loading=$loading",
+            referenceFinOffset,
+            currentFinOffset,
+            0.5f,
+        )
+    }
+}
+
+@Composable
+private fun Reference0923Header(isLoading: Boolean) {
+    Row(
+        modifier = Modifier.fillMaxWidth().height(56.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Surface(
+            onClick = {},
+            modifier = Modifier.fillMaxHeight().weight(1f, fill = false).testTag("reference-pill"),
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = MaterialTheme.spacings.medium),
+                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Image(
+                    painter = painterResource(CoreR.drawable.ic_logo),
+                    contentDescription = null,
+                    modifier =
+                        Modifier.height(28.dp).aspectRatio(256f / 101f).testTag("reference-fin"),
+                )
+                Text(
+                    text = "Jellyfin",
+                    maxLines = 1,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.animateContentSize(),
+                )
+            }
+        }
+        Spacer(Modifier.width(MaterialTheme.spacings.medium))
+        Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.medium)) {
+            if (isLoading) {
+                Surface(
+                    onClick = {},
+                    modifier = Modifier.fillMaxHeight().aspectRatio(1f),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Box {
+                        Box(modifier = Modifier.size(32.dp).align(Alignment.Center)) {
+                            CircularProgressIndicator()
+                        }
+                    }
+                }
+            }
+            Surface(
+                onClick = {},
+                modifier = Modifier.fillMaxHeight().aspectRatio(1f),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        painter = painterResource(CoreR.drawable.ic_search),
+                        contentDescription = null,
+                    )
+                }
+            }
+        }
     }
 }

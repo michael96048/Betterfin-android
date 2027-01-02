@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.presentation.film.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.presentation.components.UserAvatar
 import dev.jdtech.jellyfin.presentation.components.rememberUserPrimaryImageUrl
@@ -67,17 +69,13 @@ fun HomeHeader(
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
-            // The 0.9.23 row sets the pill size. The caption is drawn in a matchParentSize
-            // overlay, so it cannot widen the pill, and it stays on the top edge above the fin.
-            Box {
+            // The unchanged 0.9.23 row is the only child that sizes the pill. The caption is an
+            // overlay, so it cannot widen the pill or move the fin.
+            Box(modifier = Modifier.fillMaxHeight()) {
                 Row(
                     modifier =
-                        Modifier.align(Alignment.BottomCenter)
-                            .padding(
-                                start = MaterialTheme.spacings.medium,
-                                end = MaterialTheme.spacings.medium,
-                                bottom = MaterialTheme.spacings.extraSmall,
-                            )
+                        Modifier.align(Alignment.Center)
+                            .padding(horizontal = MaterialTheme.spacings.medium)
                             .testTag("server-pill-row"),
                     horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small),
                     verticalAlignment = Alignment.CenterVertically,
@@ -93,6 +91,7 @@ fun HomeHeader(
                         overflow = TextOverflow.Ellipsis,
                         maxLines = 1,
                         style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.animateContentSize(),
                     )
                 }
                 if (serverCaption.isNotBlank()) {
@@ -102,10 +101,14 @@ fun HomeHeader(
                             modifier =
                                 Modifier.align(Alignment.TopCenter)
                                     .fillMaxWidth()
-                                    .height(18.dp)
+                                    .height(12.dp)
                                     .testTag("server-caption"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelSmall,
+                            style =
+                                MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.sp,
+                                    lineHeight = 12.sp,
+                                ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center,

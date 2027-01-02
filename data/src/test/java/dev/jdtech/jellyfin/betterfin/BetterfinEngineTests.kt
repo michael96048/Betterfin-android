@@ -205,6 +205,47 @@ class BetterfinEngineTests {
     }
 
     @Test
+    fun homeSnapshotKeepsFavoriteFlag() {
+        val movie =
+            dev.jdtech.jellyfin.models.FindroidMovie(
+                id = java.util.UUID.fromString("11111111-1111-1111-1111-111111111111"),
+                name = "Sample",
+                originalTitle = null,
+                overview = "",
+                sources = emptyList(),
+                played = false,
+                favorite = true,
+                canPlay = true,
+                canDownload = false,
+                runtimeTicks = 0L,
+                playbackPositionTicks = 0L,
+                premiereDate = null,
+                people = emptyList(),
+                genres = emptyList(),
+                communityRating = null,
+                officialRating = null,
+                status = "",
+                productionYear = null,
+                endDate = null,
+                trailer = null,
+                images = dev.jdtech.jellyfin.models.FindroidImages(),
+                chapters = emptyList(),
+                trickplayInfo = null,
+            )
+        val decoded =
+            dev.jdtech.jellyfin.betterfin.home.HomeRowSnapshot.decode(
+                dev.jdtech.jellyfin.betterfin.home.HomeRowSnapshot.encode(listOf(movie)),
+            )
+        assertEquals(true, decoded.single().favorite)
+        assertTrue(
+            dev.jdtech.jellyfin.betterfin.favorite.FavoriteAction.addLabel(favorite = false),
+        )
+        assertFalse(
+            dev.jdtech.jellyfin.betterfin.favorite.FavoriteAction.addLabel(favorite = true),
+        )
+    }
+
+    @Test
     fun userInitialsFollowNameRules() {
         assertEquals("AL", UserInitials.from("Alex Lee"))
         assertEquals("SU", UserInitials.from("SampleUser"))

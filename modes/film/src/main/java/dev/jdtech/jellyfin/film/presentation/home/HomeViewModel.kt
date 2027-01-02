@@ -480,14 +480,57 @@ constructor(
 
     private fun toggleFavorite(item: FindroidItem) {
         if (!dev.jdtech.jellyfin.betterfin.favorite.FavoriteAction.supported(item)) return
+        val current = currentHomeItem(item.id) ?: item
+        val nextFavorite = !current.favorite
+        applyFavorite(item.id, nextFavorite)
         viewModelScope.launch {
-            if (item.favorite) {
-                repository.unmarkAsFavorite(item.id)
-            } else {
-                repository.markAsFavorite(item.id)
+            try {
+                if (nextFavorite) {
+                    repository.markAsFavorite(item.id)
+                } else {
+                    repository.unmarkAsFavorite(item.id)
+                }
+            } catch (e: Exception) {
+                Timber.e(e, "Favorite toggle failed")
+                applyFavorite(item.id, current.favorite)
             }
-            loadData()
         }
+    }
+
+    private fun currentHomeItem(itemId: UUID): FindroidItem? {
+        val state = _state.value
+        val pools =
+            listOf(
+                state.suggestionsSection?.items.orEmpty(),
+                state.resumeSection?.homeSection?.items.orEmpty(),
+                state.nextUpSection?.homeSection?.items.orEmpty(),
+                state.recommendedSection?.homeSection?.items.orEmpty(),
+                state.watchLaterSection?.homeSection?.items.orEmpty(),
+                state.pinnedSection?.homeSection?.items.orEmpty(),
+                state.views.flatMap { it.view.items },
+            )
+        return pools.firstNotNullOfOrNull { items -> items.firstOrNull { it.id == itemId } }
+    }
+
+    private fun applyFavorite(itemId: UUID, favorite: Boolean) {
+        _state.update { state ->
+            state.copy(
+                suggestionsSection =
+                    state.suggestionsSection?.let { section ->
+                        section.copy(
+                            items = section.items.map { it.withFavorite(itemId, favorite) },
+                        )
+                    },
+                resumeSection = state.resumeSection?.withFavorite(itemId, favorite),
+                nextUpSection = state.nextUpSection?.withFavorite(itemId, favorite),
+                recommendedSection = state.recommendedSection?.withFavorite(itemId, favorite),
+                watchLaterSection = state.watchLaterSection?.withFavorite(itemId, favorite),
+                pinnedSection = state.pinnedSection?.withFavorite(itemId, favorite),
+                views = state.views.map { it.withFavorite(itemId, favorite) },
+            )
+        }
+        persistContinueWatchingSnapshot(_state.value.resumeSection?.homeSection?.items.orEmpty())
+        persistRecommendedSnapshot(_state.value.recommendedSection?.homeSection?.items.orEmpty())
     }
 
     private fun markPlayed(item: FindroidItem) {
@@ -633,6 +676,27 @@ private fun HomeItem.Section.withPlayed(itemId: UUID, played: Boolean): HomeItem
 
 private fun HomeItem.ViewItem.withPlayed(itemId: UUID, played: Boolean): HomeItem.ViewItem {
     return copy(view = view.copy(items = view.items.map { it.withPlayed(itemId, played) }))
+}
+
+private fun HomeItem.Section.withFavorite(itemId: UUID, favorite: Boolean): HomeItem.Section {
+    return HomeItem.Section(
+        homeSection.copy(items = homeSection.items.map { it.withFavorite(itemId, favorite) }),
+    )
+}
+
+private fun HomeItem.ViewItem.withFavorite(itemId: UUID, favorite: Boolean): HomeItem.ViewItem {
+    return copy(view = view.copy(items = view.items.map { it.withFavorite(itemId, favorite) }))
+}
+
+private fun FindroidItem.withFavorite(itemId: UUID, favorite: Boolean): FindroidItem {
+    if (id != itemId) return this
+    return when (this) {
+        is FindroidMovie -> copy(favorite = favorite)
+        is FindroidEpisode -> copy(favorite = favorite)
+        is FindroidShow -> copy(favorite = favorite)
+        is FindroidSeason -> copy(favorite = favorite)
+        else -> this
+    }
 }
 
 private fun FindroidItem.withPlayed(itemId: UUID, played: Boolean): FindroidItem {
