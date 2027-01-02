@@ -1,13 +1,18 @@
 package dev.jdtech.jellyfin
 
 import android.app.Application
+import androidx.activity.ComponentActivity
+import androidx.activity.ComponentDialog
+import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -18,9 +23,11 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.paging.PagingData
 import dev.jdtech.jellyfin.betterfin.search.SearchScope
 import dev.jdtech.jellyfin.film.presentation.library.LibraryState
+import dev.jdtech.jellyfin.film.presentation.search.SearchState
 import dev.jdtech.jellyfin.models.CollectionType
 import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.presentation.film.LibraryScreenLayout
+import dev.jdtech.jellyfin.presentation.film.components.FilmSearchBar
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
@@ -30,11 +37,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class, qualifiers = "w411dp-h891dp")
 class LibrarySearchNavigationTest {
-    @get:Rule val composeRule = createComposeRule()
+    @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     @Test
     fun tvLibrarySearchOpensSeriesScopedSearch() {
@@ -44,6 +52,29 @@ class LibrarySearchNavigationTest {
     @Test
     fun movieLibrarySearchOpensMovieScopedSearch() {
         openScopedSearch(CollectionType.Movies, "Search Movies")
+    }
+
+    @Test
+    fun systemBackFromScopedSearchReturnsToLibrary() {
+        SearchScope.set(SearchScope.Kind.ALL)
+        lateinit var navigationState: NavigationState
+        composeRule.setContent {
+            FindroidTheme {
+                navigationState = LibrarySearchHost(CollectionType.Movies, showSearchBar = true)
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("library-search").performClick()
+        composeRule.waitForIdle()
+        assertTrue(navigationState.currentBackStack().last() is ScopedSearchRoute)
+        composeRule.onNodeWithTag("media-search-screen").assertExists()
+
+        val dialog = ShadowDialog.getLatestDialog() as ComponentDialog
+        dialog.onBackPressedDispatcher.onBackPressed()
+        composeRule.waitForIdle()
+        assertTrue(navigationState.currentBackStack().last() is LibraryRoute)
+        composeRule.onNodeWithTag("library-search").assertExists()
+        composeRule.onNodeWithTag("media-search-screen").assertDoesNotExist()
     }
 
     private fun openScopedSearch(libraryType: CollectionType, expectedTitle: String) {
@@ -70,7 +101,10 @@ class LibrarySearchNavigationTest {
 }
 
 @Composable
-private fun LibrarySearchHost(libraryType: CollectionType): NavigationState {
+private fun LibrarySearchHost(
+    libraryType: CollectionType,
+    showSearchBar: Boolean = false,
+): NavigationState {
     val navigationState =
         rememberNavigationState(
             startRoute = HomeRoute,
@@ -112,7 +146,20 @@ private fun LibrarySearchHost(libraryType: CollectionType): NavigationState {
             )
         }
         entry<ScopedSearchRoute> {
-            Text(SearchScope.title(), modifier = Modifier.testTag("media-search-screen"))
+            if (showSearchBar) {
+                val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
+                LaunchedEffect(Unit) { searchBarState.animateToExpanded() }
+                FilmSearchBar(
+                    state = SearchState(),
+                    searchBarState = searchBarState,
+                    onAction = {},
+                    placeholder = SearchScope.title(),
+                    onExpandedBack = { navigator.goBack() },
+                    modifier = Modifier.testTag("media-search-screen"),
+                )
+            } else {
+                Text(SearchScope.title(), modifier = Modifier.testTag("media-search-screen"))
+            }
         }
     }
     NavDisplay(

@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.presentation.film.components
 import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -191,6 +192,11 @@ fun FilmSearchBar(
     )
 
     ExpandedFullScreenSearchBar(state = searchBarState, inputField = inputField) {
+        // The expanded search is a dialog, so its own back handler only collapses the bar.
+        // Scoped library search must leave the dialog and return to the library instead.
+        if (onExpandedBack != null) {
+            BackHandler(enabled = expanded, onBack = onExpandedBack)
+        }
         LazyVerticalGrid(
             columns = GridCellsAdaptiveWithMinColumns(minSize = 160.dp, minColumns = 2),
             modifier = Modifier.fillMaxSize(),
