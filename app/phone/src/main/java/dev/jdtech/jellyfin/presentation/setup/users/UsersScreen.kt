@@ -51,6 +51,7 @@ import java.util.UUID
 @Composable
 fun UsersScreen(
     navigateToHome: () -> Unit,
+    navigateToLogin: (String) -> Unit,
     onChangeServerClick: () -> Unit,
     onAddClick: () -> Unit,
     onBackClick: () -> Unit,
@@ -66,6 +67,7 @@ fun UsersScreen(
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
             is UsersEvent.NavigateToHome -> navigateToHome()
+            is UsersEvent.NavigateToLogin -> navigateToLogin(event.username)
         }
     }
 

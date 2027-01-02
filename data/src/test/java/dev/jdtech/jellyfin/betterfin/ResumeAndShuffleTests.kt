@@ -369,6 +369,14 @@ class ResumeAndShuffleTests {
     }
 
     @Test
+    fun savedUserWithNoTokenGoesToPasswordEntry() {
+        assertTrue(LaunchSession.requiresPassword(null))
+        assertTrue(LaunchSession.requiresPassword(""))
+        assertFalse(LaunchSession.requiresPassword("token"))
+        assertTrue(LaunchSession.shouldShowUserPicker("user", null))
+    }
+
+    @Test
     fun loadingIndicatorClearsWhenHomeTasksFinishEvenIfAWaitWasNoted() {
         val status =
             LoadStatusState(

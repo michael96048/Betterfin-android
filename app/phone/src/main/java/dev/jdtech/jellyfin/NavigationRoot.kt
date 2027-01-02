@@ -410,6 +410,8 @@ private fun EntryProviderScope<NavKey>.setupEntries(
     entry<UsersRoute> {
         UsersScreen(
             navigateToHome = dropUnlessResumed { onSetupComplete() },
+            navigateToLogin =
+                resumedAction { username -> navigate(LoginRoute(username = username)) },
             onChangeServerClick = dropUnlessResumed { navigateOrReuse(ServersRoute) },
             onAddClick = dropUnlessResumed { navigate(LoginRoute()) },
             onBackClick = dropUnlessResumed { goBack() },

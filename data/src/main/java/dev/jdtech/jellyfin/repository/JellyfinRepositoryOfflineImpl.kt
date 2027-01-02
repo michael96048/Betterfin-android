@@ -351,5 +351,7 @@ class JellyfinRepositoryOfflineImpl(
 
     override fun getAccessToken(): String? = jellyfinApi.api.accessToken
 
+    override suspend fun clearRejectedSession() = Unit
+
     override suspend fun videoTranscodingAllowed(): Boolean = false
 }

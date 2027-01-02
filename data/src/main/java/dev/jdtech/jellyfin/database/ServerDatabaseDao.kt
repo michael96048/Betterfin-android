@@ -84,6 +84,9 @@ interface ServerDatabaseDao {
     @Query("UPDATE servers SET currentUserId = NULL WHERE id = :serverId")
     suspend fun clearServerCurrentUser(serverId: String)
 
+    @Query("UPDATE users SET accessToken = NULL WHERE id = :userId")
+    suspend fun clearUserAccessToken(userId: UUID)
+
     @Query(
         "SELECT * FROM users WHERE id = (SELECT currentUserId FROM servers WHERE id = :serverId)",
     )

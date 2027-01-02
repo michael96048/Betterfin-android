@@ -135,6 +135,9 @@ constructor(
                     }
                 } catch (e: Exception) {
                     Timber.e(e, "Home load failed")
+                    if (dev.jdtech.jellyfin.betterfin.session.LaunchSession.isUnauthorized(e)) {
+                        repository.clearRejectedSession()
+                    }
                     val hasContent =
                         _state.value.suggestionsSection != null ||
                             _state.value.resumeSection != null ||
@@ -205,6 +208,9 @@ constructor(
             SectionResult(core = core, ok = true)
         } catch (e: Exception) {
             Timber.e(e, "Home section $name failed")
+            if (dev.jdtech.jellyfin.betterfin.session.LaunchSession.isUnauthorized(e)) {
+                repository.clearRejectedSession()
+            }
             dev.jdtech.jellyfin.betterfin.status.LoadStatus.homeFinished(label, failed = true)
             SectionResult(core = core, ok = false)
         }

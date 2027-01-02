@@ -45,5 +45,9 @@ interface SetupRepository {
 
     suspend fun clearCurrentUser()
 
+    suspend fun savedUserNeedsPassword(userId: UUID): Boolean
+
+    suspend fun validateCurrentSession(): Boolean
+
     suspend fun setCurrentAddress(addressId: UUID)
 }

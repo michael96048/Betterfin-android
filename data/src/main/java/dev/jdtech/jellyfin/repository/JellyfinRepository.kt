@@ -136,5 +136,7 @@ interface JellyfinRepository {
 
     fun getAccessToken(): String?
 
+    suspend fun clearRejectedSession()
+
     suspend fun videoTranscodingAllowed(): Boolean
 }

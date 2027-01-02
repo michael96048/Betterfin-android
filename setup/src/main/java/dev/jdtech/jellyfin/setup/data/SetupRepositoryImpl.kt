@@ -284,12 +284,36 @@ class SetupRepositoryImpl(
 
     override suspend fun clearCurrentUser() {
         val server = getCurrentServer() ?: return
+        val current = database.getServerCurrentUser(server.id)
         database.clearServerCurrentUser(server.id)
+        // Fire TV logout stores a null access token, so the next pick asks for a password.
+        if (current != null) database.clearUserAccessToken(current.id)
         localStore.setSignedOut(true)
         searchIndexCoordinator.clearForSessionChange()
         jellyfinApi.apply {
             api.update(accessToken = null)
             userId = null
+        }
+    }
+
+    override suspend fun savedUserNeedsPassword(userId: UUID): Boolean {
+        val user = database.getUser(userId) ?: return true
+        return dev.jdtech.jellyfin.betterfin.session.LaunchSession.requiresPassword(
+            user.accessToken,
+        )
+    }
+
+    override suspend fun validateCurrentSession(): Boolean {
+        return try {
+            withContext(Dispatchers.IO) { jellyfinApi.userApi.getCurrentUser() }
+            true
+        } catch (error: Exception) {
+            if (dev.jdtech.jellyfin.betterfin.session.LaunchSession.isUnauthorized(error)) {
+                clearCurrentUser()
+                false
+            } else {
+                true
+            }
         }
     }
 

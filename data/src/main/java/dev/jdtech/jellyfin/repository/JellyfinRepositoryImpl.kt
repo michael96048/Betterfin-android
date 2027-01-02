@@ -973,6 +973,17 @@ class JellyfinRepositoryImpl(
 
     override fun getAccessToken(): String? = jellyfinApi.api.accessToken
 
+    override suspend fun clearRejectedSession() {
+        val serverId = appPreferences.getValue(appPreferences.currentServer) ?: return
+        val current = database.getServerCurrentUser(serverId)
+        database.clearServerCurrentUser(serverId)
+        if (current != null) database.clearUserAccessToken(current.id)
+        jellyfinApi.apply {
+            api.update(accessToken = null)
+            userId = null
+        }
+    }
+
     private fun authenticateUrl(url: String): String {
         val token = jellyfinApi.api.accessToken ?: return url
         if (url.contains("api_key=")) return url

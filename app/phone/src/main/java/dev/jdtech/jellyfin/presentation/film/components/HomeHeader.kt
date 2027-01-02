@@ -33,6 +33,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -74,31 +75,27 @@ fun HomeHeader(
     ) {
         Surface(
             onClick = onServerClick,
-            modifier = Modifier.fillMaxHeight().weight(1f, fill = false),
+            modifier = Modifier.fillMaxHeight().weight(1f, fill = false).testTag("server-pill"),
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
-            var rowTopPx by remember { mutableStateOf(0) }
+            var contentTopPx by remember { mutableStateOf(0) }
             var pillHeightPx by remember { mutableStateOf(0) }
             val density = LocalDensity.current
-            Box(
-                modifier =
-                    Modifier.fillMaxHeight()
-                        .padding(horizontal = MaterialTheme.spacings.medium)
-                        .onSizeChanged { pillHeightPx = it.height },
-            ) {
+            Box(modifier = Modifier.onSizeChanged { pillHeightPx = it.height }) {
                 Row(
-                    modifier =
-                        Modifier.align(Alignment.Center).onGloballyPositioned { coordinates ->
-                            rowTopPx = coordinates.positionInParent().y.toInt()
-                        },
+                    modifier = Modifier.padding(horizontal = MaterialTheme.spacings.medium),
                     horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     androidx.compose.foundation.Image(
                         painter = painterResource(CoreR.drawable.ic_logo),
                         contentDescription = null,
-                        modifier = Modifier.height(28.dp).aspectRatio(256f / 101f),
+                        modifier =
+                            Modifier.height(28.dp).aspectRatio(256f / 101f).onGloballyPositioned {
+                                coordinates ->
+                                contentTopPx = coordinates.positionInParent().y.toInt()
+                            },
                     )
                     Text(
                         text = serverName,
@@ -108,15 +105,23 @@ fun HomeHeader(
                         modifier = Modifier.animateContentSize(),
                     )
                 }
-                val freeAbovePx = rowTopPx.coerceAtLeast(0)
+                val freeAbovePx =
+                    contentTopPx.coerceAtLeast(0).let { top ->
+                        if (top > 0) top
+                        else
+                            ((pillHeightPx - with(density) { 28.dp.roundToPx() }) / 2)
+                                .coerceAtLeast(0)
+                    }
                 if (serverCaption.isNotBlank() && freeAbovePx > 0 && pillHeightPx > 0) {
-                    PillCaption(
-                        text = serverCaption,
-                        modifier =
-                            Modifier.align(Alignment.TopCenter)
-                                .fillMaxWidth()
-                                .height(with(density) { freeAbovePx.toDp() }),
-                    )
+                    Box(Modifier.matchParentSize()) {
+                        PillCaption(
+                            text = serverCaption,
+                            modifier =
+                                Modifier.align(Alignment.TopCenter)
+                                    .fillMaxWidth()
+                                    .height(with(density) { freeAbovePx.toDp() }),
+                        )
+                    }
                 }
             }
         }

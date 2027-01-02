@@ -53,9 +53,26 @@ class UsersViewModel @Inject constructor(private val repository: SetupRepository
 
     private fun loginAsUser(userId: UUID) {
         viewModelScope.launch {
+            val user =
+                repository.getCurrentServer()?.let { server ->
+                    repository.getUsers(server.id).firstOrNull { it.id == userId }
+                }
+            if (
+                user == null ||
+                    repository.savedUserNeedsPassword(userId) ||
+                    dev.jdtech.jellyfin.betterfin.session.LaunchSession.requiresPassword(
+                        user.accessToken,
+                    )
+            ) {
+                eventsChannel.send(UsersEvent.NavigateToLogin(user?.name.orEmpty()))
+                return@launch
+            }
             repository.setCurrentUser(userId)
-
-            eventsChannel.send(UsersEvent.NavigateToHome)
+            if (repository.validateCurrentSession()) {
+                eventsChannel.send(UsersEvent.NavigateToHome)
+            } else {
+                eventsChannel.send(UsersEvent.NavigateToLogin(user.name))
+            }
         }
     }
 
