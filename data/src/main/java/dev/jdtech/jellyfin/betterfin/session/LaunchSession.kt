@@ -26,7 +26,8 @@ object LaunchSession {
             ) {
                 return true
             }
-            if (current.message?.contains("401") == true) return true
+            val message = current.message.orEmpty()
+            if (message.contains("HTTP 401") || message.contains("status 401")) return true
             current = current.cause
         }
         return false

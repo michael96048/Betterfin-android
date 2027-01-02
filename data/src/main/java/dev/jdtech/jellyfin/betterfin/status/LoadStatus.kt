@@ -17,6 +17,16 @@ data class LoadStatusState(
 ) {
     val busy: Boolean
         get() = indexRunning || homeTasks.isNotEmpty()
+
+    fun spinnerVisible(nowMs: Long, capMs: Long = SPINNER_CAP_MS): Boolean {
+        if (!busy) return false
+        if (waitingSinceMs <= 0L) return true
+        return nowMs - waitingSinceMs < capMs
+    }
+
+    companion object {
+        const val SPINNER_CAP_MS = 15_000L
+    }
 }
 
 object LoadStatus {

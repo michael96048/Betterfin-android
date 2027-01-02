@@ -275,6 +275,40 @@ constructor(
             }
         }
 
+    private val playlistArtCache = mutableMapOf<String, List<String>>()
+
+    suspend fun playlistPosterUrls(playlistId: UUID): List<String> {
+        val key = playlistId.toString().lowercase()
+        playlistArtCache[key]?.let {
+            return it
+        }
+        val items = runCatching {
+            withContext(Dispatchers.IO) {
+                jellyfinApi.api.playlistApi
+                    .getPlaylistItems(playlistId = playlistId, userId = jellyfinApi.userId)
+                    .content
+                    .items
+            }
+        }
+            .getOrDefault(emptyList())
+        val ids =
+            dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.uniqueArtIds(
+                items.map { item ->
+                    dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.PlaylistArtItem(
+                        type = item.type?.serialName ?: item.type?.name,
+                        id = item.id.toString(),
+                        seriesId = item.seriesId?.toString(),
+                    )
+                },
+            )
+        val baseUrl = repository.getBaseUrl()
+        val urls =
+            ids.map { dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.posterUrl(baseUrl, it) }
+                .filter { it.isNotBlank() }
+        playlistArtCache[key] = urls
+        return urls
+    }
+
     suspend fun listPlaylists(): List<BetterfinPlaylist> =
         withContext(Dispatchers.IO) {
             val items = runCatching {

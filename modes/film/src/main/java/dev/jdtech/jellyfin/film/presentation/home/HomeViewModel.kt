@@ -84,7 +84,7 @@ constructor(
                 _state.update { it.copy(isLoading = true, error = null) }
                 try {
                     appPreferences.getValue(appPreferences.currentServer)?.let { serverId ->
-                        loadServerName(serverId)
+                        kotlinx.coroutines.withTimeoutOrNull(8_000L) { loadServerName(serverId) }
                     }
 
                     val rows = betterfinLocalStore.homeRows()
@@ -136,7 +136,7 @@ constructor(
                 } catch (e: Exception) {
                     Timber.e(e, "Home load failed")
                     if (dev.jdtech.jellyfin.betterfin.session.LaunchSession.isUnauthorized(e)) {
-                        repository.clearRejectedSession()
+                        runCatching { repository.clearRejectedSession() }
                     }
                     val hasContent =
                         _state.value.suggestionsSection != null ||
@@ -152,9 +152,10 @@ constructor(
                             )
                         }
                     }
+                } finally {
+                    _state.update { it.copy(isLoading = false) }
+                    dev.jdtech.jellyfin.betterfin.status.LoadStatus.clearHomeTasks()
                 }
-                _state.update { it.copy(isLoading = false) }
-                dev.jdtech.jellyfin.betterfin.status.LoadStatus.clearHomeTasks()
             }
     }
 
@@ -202,17 +203,30 @@ constructor(
                 else -> "Loading Home rows"
             }
         dev.jdtech.jellyfin.betterfin.status.LoadStatus.homeStarted(label)
+        var failed = false
         return try {
-            load()
-            dev.jdtech.jellyfin.betterfin.status.LoadStatus.homeFinished(label)
+            kotlinx.coroutines.withTimeout(20_000L) { load() }
             SectionResult(core = core, ok = true)
+        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+            failed = true
+            Timber.e(e, "Home section $name timed out")
+            SectionResult(core = core, ok = false)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            failed = true
+            throw e
         } catch (e: Exception) {
+            failed = true
             Timber.e(e, "Home section $name failed")
             if (dev.jdtech.jellyfin.betterfin.session.LaunchSession.isUnauthorized(e)) {
-                repository.clearRejectedSession()
+                runCatching {
+                    kotlinx.coroutines.withTimeoutOrNull(4_000L) {
+                        repository.clearRejectedSession()
+                    }
+                }
             }
-            dev.jdtech.jellyfin.betterfin.status.LoadStatus.homeFinished(label, failed = true)
             SectionResult(core = core, ok = false)
+        } finally {
+            dev.jdtech.jellyfin.betterfin.status.LoadStatus.homeFinished(label, failed = failed)
         }
     }
 

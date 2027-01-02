@@ -137,6 +137,28 @@ private fun HomeScreenLayout(state: HomeState, onAction: (HomeAction) -> Unit) {
     var pendingRemove by remember { mutableStateOf<Pair<FindroidItem, Boolean>?>(null) }
     val loadStatus by
         dev.jdtech.jellyfin.betterfin.status.LoadStatus.state.collectAsStateWithLifecycle()
+    var spinnerNowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    androidx.compose.runtime.LaunchedEffect(state.isLoading, loadStatus.busy) {
+        while (state.isLoading || loadStatus.busy) {
+            spinnerNowMs = System.currentTimeMillis()
+            kotlinx.coroutines.delay(500)
+        }
+        spinnerNowMs = System.currentTimeMillis()
+    }
+    val loadingActive = state.isLoading || loadStatus.busy
+    var loadingStartedMs by remember { mutableStateOf(0L) }
+    androidx.compose.runtime.LaunchedEffect(loadingActive) {
+        if (loadingActive && loadingStartedMs == 0L) {
+            loadingStartedMs = System.currentTimeMillis()
+        } else if (!loadingActive) {
+            loadingStartedMs = 0L
+        }
+    }
+    val spinnerVisible =
+        loadingActive &&
+            (loadingStartedMs == 0L ||
+                spinnerNowMs - loadingStartedMs <
+                    dev.jdtech.jellyfin.betterfin.status.LoadStatusState.SPINNER_CAP_MS)
     var bannerVisible by remember { mutableStateOf(false) }
     var showLoadStatus by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(loadStatus.libraryBannerGeneration) {
@@ -277,7 +299,7 @@ private fun HomeScreenLayout(state: HomeState, onAction: (HomeAction) -> Unit) {
     HomeHeader(
         serverName = state.server?.name ?: "",
         serverCaption = state.serverCaption,
-        isLoading = state.isLoading || loadStatus.busy,
+        isLoading = spinnerVisible,
         isError = state.error != null,
         onServerClick = { showServerSelectionBottomSheet = true },
         onErrorClick = { onAction(HomeAction.OnRetryClick) },

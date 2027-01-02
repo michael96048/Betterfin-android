@@ -388,32 +388,54 @@ fun PlaylistsScreen(
                 Text("Create")
             }
             playlists.forEach { playlist ->
-                Column {
-                    Text(playlist.name, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        stringResource(CoreR.string.shuffle_shows_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = {
-                                scope.launch {
-                                    val queue = service.buildPlaylistShuffleQueue(playlist.id)
-                                    onShuffle(playlist.id, queue.map { it.id })
-                                }
-                            },
-                        ) {
-                            Text(stringResource(CoreR.string.shuffle_shows))
-                        }
-                        OutlinedButton(
-                            onClick = { scope.launch { service.pinPlaylist(playlist.id) } },
-                        ) {
-                            Text(stringResource(CoreR.string.pin_to_home))
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                }
+                PlaylistCard(
+                    playlist = playlist,
+                    service = service,
+                    onShuffle = onShuffle,
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun PlaylistCard(
+    playlist: dev.jdtech.jellyfin.betterfin.BetterfinPlaylist,
+    service: BetterfinLibraryService,
+    onShuffle: (java.util.UUID, List<java.util.UUID>) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var posterUrls by remember(playlist.id) { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(playlist.id) { posterUrls = service.playlistPosterUrls(playlist.id) }
+    Column {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (posterUrls.isNotEmpty()) {
+                PlaylistCollage(posterUrls)
+            }
+            Text(playlist.name, style = MaterialTheme.typography.titleMedium)
+        }
+        Text(
+            stringResource(CoreR.string.shuffle_shows_subtitle),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = {
+                    scope.launch {
+                        val queue = service.buildPlaylistShuffleQueue(playlist.id)
+                        onShuffle(playlist.id, queue.map { it.id })
+                    }
+                },
+            ) {
+                Text(stringResource(CoreR.string.shuffle_shows))
+            }
+            OutlinedButton(onClick = { scope.launch { service.pinPlaylist(playlist.id) } }) {
+                Text(stringResource(CoreR.string.pin_to_home))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
     }
 }

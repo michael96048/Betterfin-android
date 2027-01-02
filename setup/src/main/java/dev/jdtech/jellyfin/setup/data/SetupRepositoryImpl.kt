@@ -247,6 +247,9 @@ class SetupRepositoryImpl(
                 accessToken = authenticationResult.accessToken!!,
             )
 
+        // Clear the signed-out flag before the current-user write so MainViewModel
+        // sees a valid session on the same database emission and can leave Login.
+        localStore.setSignedOut(false)
         database.insertUser(user)
         database.updateServerCurrentUser(authenticationResult.serverId!!, user.id)
 

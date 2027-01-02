@@ -75,12 +75,13 @@ constructor(
                             database.observeServersCount(),
                             database.observeServer(serverId),
                             database.observeServerCurrentUser(serverId),
-                        ) { serverCount, server, currentUser ->
+                            localStore.observeSignedOut(),
+                        ) { serverCount, server, currentUser, signedOut ->
                             SetupFlags(
                                 hasServers = serverCount > 0,
                                 hasCurrentServer = server != null,
                                 hasCurrentUser =
-                                    !localStore.signedOut() &&
+                                    !signedOut &&
                                         dev.jdtech.jellyfin.betterfin.session.LaunchSession
                                             .savedSessionValid(
                                                 currentUser?.id?.toString(),

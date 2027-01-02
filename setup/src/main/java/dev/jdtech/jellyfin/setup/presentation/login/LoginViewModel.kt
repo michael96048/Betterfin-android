@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import timber.log.Timber
 
 @HiltViewModel
 class LoginViewModel @Inject constructor(private val repository: SetupRepository) : ViewModel() {
@@ -91,8 +92,14 @@ class LoginViewModel @Inject constructor(private val repository: SetupRepository
 
                 _state.emit(_state.value.copy(quickConnectCode = null))
                 eventsChannel.send(LoginEvent.Success)
-            } catch (_: Exception) {
-                _state.emit(_state.value.copy(quickConnectCode = null))
+            } catch (e: Exception) {
+                _state.emit(
+                    _state.value.copy(
+                        quickConnectCode = null,
+                        error = UiText.StringResource(CoreR.string.unknown_error),
+                    ),
+                )
+                Timber.e(e, "Quick Connect failed")
             }
         }
     }

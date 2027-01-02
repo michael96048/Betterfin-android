@@ -129,6 +129,82 @@ class BetterfinEngineTests {
     }
 
     @Test
+    fun playlistArtUsesUniqueSeriesAndMoviePosters() {
+        val ids =
+            dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.uniqueArtIds(
+                listOf(
+                    dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.PlaylistArtItem(
+                        "Episode",
+                        "ep1",
+                        "series-a",
+                    ),
+                    dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.PlaylistArtItem(
+                        "Episode",
+                        "ep2",
+                        "series-a",
+                    ),
+                    dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.PlaylistArtItem(
+                        "Movie",
+                        "movie-b",
+                        null,
+                    ),
+                    dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.PlaylistArtItem(
+                        "Series",
+                        "series-c",
+                        null,
+                    ),
+                    dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.PlaylistArtItem(
+                        "Movie",
+                        "movie-d",
+                        null,
+                    ),
+                    dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.PlaylistArtItem(
+                        "Movie",
+                        "movie-e",
+                        null,
+                    ),
+                ),
+            )
+        assertEquals(listOf("series-a", "movie-b", "series-c", "movie-d"), ids)
+        assertEquals(
+            "https://media.example/Items/series-a/Images/Primary?maxHeight=180&maxWidth=120&quality=80",
+            dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.posterUrl(
+                "https://media.example/",
+                "series-a",
+            ),
+        )
+    }
+
+    @Test
+    fun loadingSpinnerHidesAfterTheHardCap() {
+        val started = 1_000L
+        val busy =
+            dev.jdtech.jellyfin.betterfin.status.LoadStatusState(
+                homeTasks = listOf("Refreshing Continue Watching"),
+                waitingSinceMs = started,
+            )
+        assertTrue(busy.spinnerVisible(started + 4_500L))
+        assertFalse(busy.spinnerVisible(started + 15_000L))
+        assertFalse(
+            dev.jdtech.jellyfin.betterfin.status.LoadStatusState().spinnerVisible(started),
+        )
+    }
+
+    @Test
+    fun unauthorizedCheckIgnoresUnrelated401Text() {
+        assertFalse(
+            dev.jdtech.jellyfin.betterfin.session.LaunchSession.isUnauthorized(
+                Exception("item 4010 failed"),
+            ),
+        )
+        assertTrue(
+            dev.jdtech.jellyfin.betterfin.session.LaunchSession.isUnauthorized(
+                Exception("HTTP 401"),
+            ),
+        )
+    }
+
+    @Test
     fun userInitialsFollowNameRules() {
         assertEquals("AL", UserInitials.from("Alex Lee"))
         assertEquals("SU", UserInitials.from("SampleUser"))
