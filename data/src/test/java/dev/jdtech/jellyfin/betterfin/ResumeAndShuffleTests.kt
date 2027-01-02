@@ -42,28 +42,37 @@ class ResumeAndShuffleTests {
     }
 
     @Test
-    fun remuxAndTranscodeRequestStartTimeTicksTenSecondsEarly() {
-        assertEquals(190_000L, ResumeStart.requestStartMs(200_000L, directPlay = false))
-        assertEquals(200_000L, ResumeStart.requestStartMs(200_000L, directPlay = true))
-        assertEquals(0L, ResumeStart.requestStartMs(4_000L, directPlay = false))
-        assertTrue(ResumeStart.shouldServerStart(false, "mp4", 0L))
-        assertTrue(ResumeStart.shouldServerStart(true, "mkv", 200_000L))
+    fun hlsUrlsNeverCarryStartTimeTicksAndMkvResumeStaysDirectPlay() {
+        assertFalse(ResumeStart.shouldServerStart(true, "mkv", 200_000L))
         assertFalse(ResumeStart.shouldServerStart(true, "mp4", 200_000L))
-        assertFalse(ResumeStart.shouldServerStart(true, "mkv", 0L))
-        assertEquals(
-            2_000_000_000L,
-            ResumeStart.msToTicks(ResumeStart.ticksToMs(2_000_000_000L)),
+        assertTrue(ResumeStart.shouldServerStart(false, "mkv", 200_000L))
+        assertTrue(
+            ResumeStart.shouldFallbackToServerStream(
+                directPlay = true,
+                seekFailed = true,
+                alreadyFellBack = false,
+            ),
         )
-        val url =
-            StreamStart.withStartTimeTicks(
-                "https://media.example/videos/1/master.m3u8?PlaySessionId=old&foo=1",
-                1_900_000_000L,
+        val hls =
+            StreamStart.playerUrl(
+                "https://media.example/videos/1/master.m3u8?StartTimeTicks=1900000000&PlaySessionId=old&foo=1",
                 "session-2",
             )
-        assertTrue(url.contains("StartTimeTicks=1900000000"))
-        assertTrue(url.contains("PlaySessionId=session-2"))
-        assertFalse(url.contains("PlaySessionId=old"))
-        assertTrue(StreamStart.isHls(url))
+        assertFalse(hls.contains("StartTimeTicks"))
+        assertTrue(hls.contains("PlaySessionId=session-2"))
+        assertFalse(StreamStart.allowsStartTimeTicks(hls))
+        assertTrue(StreamStart.isHls(hls))
+        val progressive = "https://media.example/videos/1/stream?Static=false&StartTimeTicks=5"
+        assertFalse(StreamStart.playerUrl(progressive, "session-2").contains("StartTimeTicks"))
+    }
+
+    @Test
+    fun seekKeepsPausedStateAndDragEndUsesDragPosition() {
+        assertFalse(ResumeStart.playWhenReadyAfterSeek(wasPlaying = false))
+        assertTrue(ResumeStart.playWhenReadyAfterSeek(wasPlaying = true))
+        assertEquals(84_000L, ResumeStart.dragSeekPositionMs(84_000L, 1_200_000L))
+        assertEquals(1_200_000L, ResumeStart.dragSeekPositionMs(1_500_000L, 1_200_000L))
+        assertTrue(ResumeStart.shouldHoldProgressReport(0L, 200_000L, resumeSettled = false))
     }
 
     @Test

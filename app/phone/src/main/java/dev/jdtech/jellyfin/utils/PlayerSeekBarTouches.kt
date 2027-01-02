@@ -34,8 +34,7 @@ object PlayerSeekBarTouches {
             return false
         }
         val duration = playerView.player?.duration ?: 0L
-        if (duration > 0L && timeBar is DefaultTimeBar) {
-            timeBar.setDuration(duration)
+        if (duration > 0L && timeBar is DefaultTimeBar && !timeBar.isEnabled) {
             timeBar.isEnabled = true
         }
         val forwarded = MotionEvent.obtain(event)

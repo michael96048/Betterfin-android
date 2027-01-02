@@ -212,6 +212,7 @@ class JellyfinRepositoryOfflineImpl(
         itemId: UUID,
         mediaSourceId: String,
         startPositionMs: Long,
+        forceServerStream: Boolean,
     ): dev.jdtech.jellyfin.betterfin.playback.ResolvedPlaybackStream {
         val source = database.getSources(itemId).first { it.id == mediaSourceId }
         return dev.jdtech.jellyfin.betterfin.playback.ResolvedPlaybackStream(

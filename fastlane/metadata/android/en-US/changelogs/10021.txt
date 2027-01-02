@@ -1,0 +1,4 @@
+Betterfin 0.9.21 for Android phones and tablets.
+
+Resume and seeking work again for episodes and movies. Direct-play files, including MKV, seek in the player. Transcoded streams no longer send a start time the server rejects. If a direct-play seek fails, playback falls back to a server stream and continues from the chosen position.
+The seek bar seeks on tap and drag while playing or paused, and pause stays paused after a seek. Skip back and skip forward work while paused. A seek glitch does not save position zero.

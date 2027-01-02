@@ -32,9 +32,25 @@ object ResumeStart {
         supportsDirectPlay: Boolean,
         container: String?,
         positionMs: Long,
+        forceServerStream: Boolean = false,
     ): Boolean {
-        if (!supportsDirectPlay) return true
-        return positionMs > 0L && isMatroska(container)
+        if (forceServerStream) return true
+        return !supportsDirectPlay
+    }
+
+    fun shouldFallbackToServerStream(
+        directPlay: Boolean,
+        seekFailed: Boolean,
+        alreadyFellBack: Boolean,
+    ): Boolean {
+        return directPlay && seekFailed && !alreadyFellBack
+    }
+
+    fun playWhenReadyAfterSeek(wasPlaying: Boolean): Boolean = wasPlaying
+
+    fun dragSeekPositionMs(dragPositionMs: Long, durationMs: Long): Long {
+        if (durationMs <= 0L) return dragPositionMs.coerceAtLeast(0L)
+        return dragPositionMs.coerceIn(0L, durationMs)
     }
 
     fun requestStartMs(savedPositionMs: Long, directPlay: Boolean): Long {

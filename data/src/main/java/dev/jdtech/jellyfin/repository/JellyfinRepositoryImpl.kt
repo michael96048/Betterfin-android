@@ -448,10 +448,17 @@ class JellyfinRepositoryImpl(
         itemId: UUID,
         mediaSourceId: String,
         startPositionMs: Long,
+        forceServerStream: Boolean,
     ): dev.jdtech.jellyfin.betterfin.playback.ResolvedPlaybackStream =
         withContext(Dispatchers.IO) {
             val savedMs = startPositionMs.coerceAtLeast(0L)
-            val initial = postedPlaybackInfo(itemId, mediaSourceId, startTimeTicks = 0L, true)
+            val initial =
+                postedPlaybackInfo(
+                    itemId,
+                    mediaSourceId,
+                    startTimeTicks = 0L,
+                    enableDirectPlay = !forceServerStream,
+                )
             val initialSource =
                 initial.mediaSources.firstOrNull { it.id == mediaSourceId }
                     ?: initial.mediaSources.firstOrNull()
@@ -461,11 +468,7 @@ class JellyfinRepositoryImpl(
                     supportsDirectPlay = initialSource?.supportsDirectPlay == true,
                     container = container,
                     positionMs = savedMs,
-                )
-            val requestStartMs =
-                dev.jdtech.jellyfin.betterfin.playback.ResumeStart.requestStartMs(
-                    savedMs,
-                    directPlay = !serverStart,
+                    forceServerStream = forceServerStream,
                 )
             val info =
                 if (serverStart) {
@@ -473,9 +476,7 @@ class JellyfinRepositoryImpl(
                         itemId,
                         mediaSourceId,
                         startTimeTicks =
-                            dev.jdtech.jellyfin.betterfin.playback.ResumeStart.msToTicks(
-                                requestStartMs,
-                            ),
+                            dev.jdtech.jellyfin.betterfin.playback.ResumeStart.msToTicks(savedMs),
                         enableDirectPlay = false,
                     )
                 } else {
@@ -490,7 +491,7 @@ class JellyfinRepositoryImpl(
                     source?.runTimeTicks ?: 0L,
                 )
             val directPlay = !serverStart && source?.supportsDirectPlay == true
-            val url =
+            val rawUrl =
                 if (directPlay) {
                     jellyfinApi.videoApi.getVideoStreamUrl(
                         itemId = itemId,
@@ -501,35 +502,25 @@ class JellyfinRepositoryImpl(
                     )
                 } else {
                     val transcodingUrl = source?.transcodingUrl
-                    val raw =
-                        if (!transcodingUrl.isNullOrBlank()) {
-                            jellyfinApi.api.createUrl(transcodingUrl, ignorePathParameters = true)
-                        } else {
-                            jellyfinApi.videoApi.getVideoStreamUrl(
-                                itemId = itemId,
-                                static = false,
-                                mediaSourceId = source?.id ?: mediaSourceId,
-                                videoCodec = "h264",
-                                audioCodec = "aac",
-                                startTimeTicks =
-                                    dev.jdtech.jellyfin.betterfin.playback.ResumeStart.msToTicks(
-                                        requestStartMs,
-                                    ),
-                                playSessionId = playSessionId.ifBlank { null },
-                            )
-                        }
-                    dev.jdtech.jellyfin.betterfin.playback.StreamStart.withStartTimeTicks(
-                        raw,
-                        dev.jdtech.jellyfin.betterfin.playback.ResumeStart.msToTicks(
-                            requestStartMs,
-                        ),
-                        playSessionId,
-                    )
+                    if (!transcodingUrl.isNullOrBlank()) {
+                        jellyfinApi.api.createUrl(transcodingUrl, ignorePathParameters = true)
+                    } else {
+                        jellyfinApi.videoApi.getVideoStreamUrl(
+                            itemId = itemId,
+                            static = false,
+                            mediaSourceId = source?.id ?: mediaSourceId,
+                            videoCodec = "h264",
+                            audioCodec = "aac",
+                            playSessionId = playSessionId.ifBlank { null },
+                        )
+                    }
                 }
+            val url =
+                dev.jdtech.jellyfin.betterfin.playback.StreamStart.playerUrl(rawUrl, playSessionId)
             dev.jdtech.jellyfin.betterfin.playback.ResolvedPlaybackStream(
                 url = url,
                 directPlay = directPlay,
-                requestStartMs = if (directPlay) savedMs else requestStartMs,
+                requestStartMs = 0L,
                 playSessionId = playSessionId,
                 durationMs = durationMs,
                 container = source?.container ?: container,
