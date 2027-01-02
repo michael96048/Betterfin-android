@@ -28,6 +28,7 @@ constructor(
     private val videoMetadataParser: VideoMetadataParser,
     private val betterfinLibraryService: BetterfinLibraryService,
     private val betterfinLocalStore: BetterfinLocalStore,
+    private val watchLaterRepository: dev.jdtech.jellyfin.betterfin.watchlater.WatchLaterRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(MovieState())
     val state = _state.asStateFlow()
@@ -53,10 +54,20 @@ constructor(
                         writers = writers,
                         displayExtraInfo = displayExtraInfo,
                         lowQuality = betterfinLibraryService.isLowQualityMovie(movie),
+                        watchLaterSaved = watchLaterRepository.contains(movieId),
                     ),
                 )
             } catch (e: Exception) {
                 _state.emit(_state.value.copy(error = e))
+            }
+        }
+    }
+
+    fun toggleWatchLater() {
+        viewModelScope.launch {
+            val saved = !_state.value.watchLaterSaved
+            if (watchLaterRepository.setSaved(movieId, saved)) {
+                _state.emit(_state.value.copy(watchLaterSaved = saved))
             }
         }
     }
@@ -117,6 +128,7 @@ constructor(
                     loadMovie(movieId)
                 }
             }
+            is MovieAction.ToggleWatchLater -> toggleWatchLater()
             else -> Unit
         }
     }

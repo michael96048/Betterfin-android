@@ -11,6 +11,7 @@ object HomeRowCatalog {
     const val NEXT_UP = "next_up"
     const val PINNED_PLAYLISTS = "pinned_playlists"
     const val RECOMMENDED = "recommended"
+    const val WATCH_LATER = "watch_later"
     const val LATEST = "latest"
 
     val defaultOrder =
@@ -18,6 +19,7 @@ object HomeRowCatalog {
             SUGGESTIONS,
             RECOMMENDED,
             CONTINUE_WATCHING,
+            WATCH_LATER,
             PINNED_PLAYLISTS,
             LATEST,
         )

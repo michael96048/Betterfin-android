@@ -1,0 +1,3 @@
+Betterfin 0.9.29 for Android phones and tablets.
+
+The Home server button keeps the same size and fin position as before the caption was added. The small server name sits in the empty top area and does not move the logo. After you add a favorite from a Home menu, that menu offers Remove from Favorites.

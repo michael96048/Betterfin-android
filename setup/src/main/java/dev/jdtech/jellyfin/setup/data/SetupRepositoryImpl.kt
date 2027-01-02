@@ -31,6 +31,8 @@ class SetupRepositoryImpl(
     private val jellyfinApi: JellyfinApi,
     private val database: ServerDatabaseDao,
     private val appPreferences: AppPreferences,
+    private val localStore: dev.jdtech.jellyfin.betterfin.prefs.BetterfinLocalStore,
+    private val searchIndexCoordinator: dev.jdtech.jellyfin.betterfin.search.SearchIndexCoordinator,
 ) : SetupRepository {
     override fun discoverServers(): Flow<ServerDiscoveryInfo> {
         return jellyfinApi.jellyfin.discovery.discoverLocalServers()
@@ -64,6 +66,10 @@ class SetupRepositoryImpl(
         }
 
     override suspend fun setCurrentServer(serverId: String) {
+        val previousServer = appPreferences.getValue(appPreferences.currentServer)
+        if (previousServer != null && previousServer != serverId) {
+            searchIndexCoordinator.clearForSessionChange()
+        }
         val serverWithAddressAndUser = database.getServerWithAddressAndUser(serverId) ?: return
         val serverAddress = serverWithAddressAndUser.address ?: return
         val user = serverWithAddressAndUser.user
@@ -241,6 +247,9 @@ class SetupRepositoryImpl(
                 accessToken = authenticationResult.accessToken!!,
             )
 
+        // Clear the signed-out flag before the current-user write so MainViewModel
+        // sees a valid session on the same database emission and can leave Login.
+        localStore.setSignedOut(false)
         database.insertUser(user)
         database.updateServerCurrentUser(authenticationResult.serverId!!, user.id)
 
@@ -276,9 +285,47 @@ class SetupRepositoryImpl(
         database.deleteUser(userId)
     }
 
+    override suspend fun clearCurrentUser() {
+        val server = getCurrentServer() ?: return
+        val current = database.getServerCurrentUser(server.id)
+        database.clearServerCurrentUser(server.id)
+        // Fire TV logout stores a null access token, so the next pick asks for a password.
+        if (current != null) database.clearUserAccessToken(current.id)
+        localStore.setSignedOut(true)
+        searchIndexCoordinator.clearForSessionChange()
+        jellyfinApi.apply {
+            api.update(accessToken = null)
+            userId = null
+        }
+    }
+
+    override suspend fun savedUserNeedsPassword(userId: UUID): Boolean {
+        val user = database.getUser(userId) ?: return true
+        return dev.jdtech.jellyfin.betterfin.session.LaunchSession.requiresPassword(
+            user.accessToken,
+        )
+    }
+
+    override suspend fun validateCurrentSession(): Boolean {
+        return try {
+            withContext(Dispatchers.IO) { jellyfinApi.userApi.getCurrentUser() }
+            true
+        } catch (error: Exception) {
+            if (dev.jdtech.jellyfin.betterfin.session.LaunchSession.isUnauthorized(error)) {
+                clearCurrentUser()
+                false
+            } else {
+                true
+            }
+        }
+    }
+
     override suspend fun setCurrentUser(userId: UUID) {
         val server = getCurrentServer() ?: return
         val user = database.getUser(userId) ?: return
+        val switched = server.currentUserId != null && server.currentUserId != user.id
+        localStore.setSignedOut(false)
+        if (switched) searchIndexCoordinator.clearForSessionChange()
         server.currentUserId = user.id
         database.updateServer(server)
 

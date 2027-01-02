@@ -1,0 +1,3 @@
+Betterfin 0.9.25 for Android phones and tablets.
+
+Sign out returns to the user picker without closing the app. The saved sign-in is cleared, so the next launch does not skip the picker. The title list used for fast search stays in place across a normal launch and is cleared only when you sign out, switch user, or change server.

@@ -20,13 +20,17 @@ Login credentials and session tokens are stored on the device so the app can rec
 
 Show-shuffle playlist membership is stored on your Jellyfin server as user display preferences for the Betterfin client, with a local copy on the device as a fallback.
 
-Show-Shuffle recently-played episode timestamps are stored locally on the device. Show-Shuffle playback does not update Jellyfin watched status, resume position, Continue Watching, or Next Up.
+Show-Shuffle recently-played episode timestamps and the previous watch-state snapshot are stored locally on the device. While a Show-Shuffle session is playing, Betterfin keeps those episodes out of Continue Watching and Next Up. A finished shuffled episode is marked played on your Jellyfin server. An unfinished shuffled episode keeps the watched state, play count, last played date, and resume position it had before shuffle playback.
+
+A Movies and TV Shows title cache is stored on the device so search can show local matches quickly. The cache contains item ids, titles, years, and image tags from the Jellyfin server you configured. It is not sent to the Betterfin API. You can clear and rebuild it from Customize Home rows.
+
+Watch Later uses a Jellyfin playlist on the server you configured.
 
 Who's watching profiles and optional 4-digit PINs are stored only on this device.
 
 ## Optional feedback
 
-If you use **Report a Problem / Suggest a Feature**, Betterfin sends the message you type, the report type, the platform name `android`, and the app version `0.1.0-beta.15` to the Betterfin API. You may opt in to attach safe non-personal diagnostics: OS version, device model, and an error code. Server addresses, usernames, passwords or tokens, IP addresses, and watch history are not included.
+If you use **Report a Problem / Suggest a Feature**, Betterfin sends the message you type, the report type, the platform name `android`, and the app version `0.9.34` to the Betterfin API. You may opt in to attach safe non-personal diagnostics: OS version, device model, and an error code. Server addresses, usernames, passwords or tokens, IP addresses, and watch history are not included.
 
 ## Automatic error reports
 

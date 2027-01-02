@@ -29,6 +29,8 @@ fun BetterfinDetailsExtras(
     onWatchNow: () -> Unit = {},
     onRemindUpgrade: () -> Unit = {},
     onPlayTrailer: ((String) -> Unit)? = null,
+    watchLaterSaved: Boolean = false,
+    onToggleWatchLater: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val officialRating = movie?.officialRating ?: show?.officialRating
@@ -70,6 +72,16 @@ fun BetterfinDetailsExtras(
         trailer?.let { uri ->
             OutlinedButton(onClick = { onPlayTrailer?.invoke(uri) }) {
                 Text(stringResource(CoreR.string.play_trailer))
+            }
+        }
+        onToggleWatchLater?.let { toggle ->
+            OutlinedButton(onClick = toggle) {
+                Text(
+                    stringResource(
+                        if (watchLaterSaved) CoreR.string.remove_from_watch_later
+                        else CoreR.string.save_to_watch_later,
+                    ),
+                )
             }
         }
         criticRating?.let { rating ->

@@ -18,8 +18,11 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class MainViewModel
 @Inject
-constructor(private val appPreferences: AppPreferences, private val database: ServerDatabaseDao) :
-    ViewModel() {
+constructor(
+    private val appPreferences: AppPreferences,
+    private val database: ServerDatabaseDao,
+    private val localStore: dev.jdtech.jellyfin.betterfin.prefs.BetterfinLocalStore,
+) : ViewModel() {
     private val _state = MutableStateFlow(MainState())
     val state = _state.asStateFlow()
 
@@ -55,6 +58,7 @@ constructor(private val appPreferences: AppPreferences, private val database: Se
     private fun check() {
         viewModelScope.launch {
             _state.emit(MainState(isLoading = true))
+            restoreLastUser()
 
             val setupFlags =
                 appPreferences.observe(appPreferences.currentServer).flatMapLatest { serverId ->
@@ -70,12 +74,19 @@ constructor(private val appPreferences: AppPreferences, private val database: Se
                         combine(
                             database.observeServersCount(),
                             database.observeServer(serverId),
-                            database.observeServerCurrentUserId(serverId),
-                        ) { serverCount, server, currentUserId ->
+                            database.observeServerCurrentUser(serverId),
+                            localStore.observeSignedOut(),
+                        ) { serverCount, server, currentUser, signedOut ->
                             SetupFlags(
                                 hasServers = serverCount > 0,
                                 hasCurrentServer = server != null,
-                                hasCurrentUser = currentUserId != null,
+                                hasCurrentUser =
+                                    !signedOut &&
+                                        dev.jdtech.jellyfin.betterfin.session.LaunchSession
+                                            .savedSessionValid(
+                                                currentUser?.id?.toString(),
+                                                currentUser?.accessToken,
+                                            ),
                             )
                         }
                     }
@@ -96,6 +107,42 @@ constructor(private val appPreferences: AppPreferences, private val database: Se
                     )
                 }
                 .collect { mainState -> _state.emit(mainState) }
+        }
+    }
+
+    private suspend fun restoreLastUser() {
+        val serverId = appPreferences.getValue(appPreferences.currentServer) ?: return
+        if (localStore.signedOut()) {
+            if (database.getServerCurrentUser(serverId) != null) {
+                database.clearServerCurrentUser(serverId)
+            }
+            return
+        }
+        val current = database.getServerCurrentUser(serverId)
+        if (
+            dev.jdtech.jellyfin.betterfin.session.LaunchSession.savedSessionValid(
+                current?.id?.toString(),
+                current?.accessToken,
+            )
+        ) {
+            return
+        }
+        val saved =
+            database.getUsers(serverId).filter {
+                dev.jdtech.jellyfin.betterfin.session.LaunchSession.savedSessionValid(
+                    it.id.toString(),
+                    it.accessToken,
+                )
+            }
+        if (
+            dev.jdtech.jellyfin.betterfin.session.LaunchSession.shouldRestoreLastUser(
+                signedOut = localStore.signedOut(),
+                savedUserCount = saved.size,
+            )
+        ) {
+            database.updateServerCurrentUser(serverId, saved.first().id)
+        } else if (current != null) {
+            database.clearServerCurrentUser(serverId)
         }
     }
 

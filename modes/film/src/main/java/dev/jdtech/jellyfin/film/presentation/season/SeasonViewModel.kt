@@ -75,6 +75,16 @@ class SeasonViewModel @Inject constructor(private val repository: JellyfinReposi
                     loadSeason(seasonId)
                 }
             }
+            is SeasonAction.ToggleEpisodeFavorite -> {
+                viewModelScope.launch {
+                    if (action.favorite) {
+                        repository.unmarkAsFavorite(action.episodeId)
+                    } else {
+                        repository.markAsFavorite(action.episodeId)
+                    }
+                    loadSeason(seasonId)
+                }
+            }
             else -> Unit
         }
     }

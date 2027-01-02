@@ -208,6 +208,24 @@ class JellyfinRepositoryOfflineImpl(
         TODO("Not yet implemented")
     }
 
+    override suspend fun resolvePlaybackStream(
+        itemId: UUID,
+        mediaSourceId: String,
+        startPositionMs: Long,
+        forceServerStream: Boolean,
+    ): dev.jdtech.jellyfin.betterfin.playback.ResolvedPlaybackStream {
+        val source = database.getSources(itemId).first { it.id == mediaSourceId }
+        return dev.jdtech.jellyfin.betterfin.playback.ResolvedPlaybackStream(
+            url = source.path,
+            directPlay = true,
+            requestStartMs = startPositionMs.coerceAtLeast(0L),
+            playSessionId = "",
+            durationMs = 0L,
+            container = "",
+            mediaSourceId = mediaSourceId,
+        )
+    }
+
     override suspend fun getDownloadUrl(
         itemId: UUID,
         mediaSourceId: String,
@@ -332,6 +350,8 @@ class JellyfinRepositoryOfflineImpl(
     }
 
     override fun getAccessToken(): String? = jellyfinApi.api.accessToken
+
+    override suspend fun clearRejectedSession() = Unit
 
     override suspend fun videoTranscodingAllowed(): Boolean = false
 }

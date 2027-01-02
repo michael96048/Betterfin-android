@@ -138,6 +138,12 @@ fun NavigationRoot(
         remember(saveableStateHolderDecorator, viewModelStoreDecorator) {
             listOf(saveableStateHolderDecorator, viewModelStoreDecorator)
         }
+    val setupSaveableStateHolderDecorator = rememberSaveableStateHolderNavEntryDecorator<NavKey>()
+    val setupViewModelStoreDecorator = rememberViewModelStoreNavEntryDecorator<NavKey>()
+    val setupEntryDecorators =
+        remember(setupSaveableStateHolderDecorator, setupViewModelStoreDecorator) {
+            listOf(setupSaveableStateHolderDecorator, setupViewModelStoreDecorator)
+        }
 
     val searchBarState = rememberSearchBarState()
 
@@ -151,7 +157,8 @@ fun NavigationRoot(
             // Setup completed: discard the setup flow and land on Home.
             navigator.navigateHome()
         } else {
-            // Setup became incomplete: restart the setup flow at the appropriate screen.
+            // Setup became incomplete: reset both graphs so UsersRoute exists once.
+            navigator.navigateHome()
             setupBackStack.clear()
             setupBackStack.add(setupStartRoute)
         }
@@ -185,7 +192,7 @@ fun NavigationRoot(
     } else {
         SetupNavigation(
             backStack = setupBackStack,
-            entryDecorators = entryDecorators,
+            entryDecorators = setupEntryDecorators,
             permissionViewModel = permissionViewModel,
             permissionApplicable = permissionState.currentRequest != null,
         )
@@ -218,7 +225,8 @@ private fun MainNavigation(
     val tabRoutes = navigationItems.map { it.route }
 
     val topLevelRoute = navigationState.topLevelRoute
-    val atTabRoot = navigationState.currentBackStack().last() == topLevelRoute
+    val currentRoute = navigationState.currentBackStack().last()
+    val atTabRoot = currentRoute == topLevelRoute
     val showBottomBar =
         atTabRoot &&
             topLevelRoute in tabRoutes &&
@@ -227,9 +235,18 @@ private fun MainNavigation(
     // The search bar belongs to the Media tab: collapse it when the active top level route
     // changes away from Media (e.g. via the home button on a detail screen) so that the bottom
     // bar is shown again.
-    LaunchedEffect(topLevelRoute) {
-        if (topLevelRoute != MediaRoute && searchBarState.targetValue == SearchBarValue.Expanded) {
+    LaunchedEffect(currentRoute) {
+        if (
+            currentRoute != MediaRoute &&
+                currentRoute !is ScopedSearchRoute &&
+                searchBarState.targetValue == SearchBarValue.Expanded
+        ) {
             scope.launch { searchBarState.animateToCollapsed() }
+        }
+        if (navigationState.currentBackStack().none { it is ScopedSearchRoute }) {
+            dev.jdtech.jellyfin.betterfin.search.SearchScope.set(
+                dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind.ALL,
+            )
         }
     }
 
@@ -277,6 +294,9 @@ private fun MainNavigation(
                     selected = topLevelRoute == item.route,
                     onClick = {
                         if (item.route == MediaRoute && topLevelRoute == MediaRoute) {
+                            dev.jdtech.jellyfin.betterfin.search.SearchScope.set(
+                                dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind.ALL,
+                            )
                             scope.launch { searchBarState.animateToExpanded() }
                         }
 
@@ -313,7 +333,9 @@ private fun SetupNavigation(
     permissionViewModel: PermissionViewModel,
     permissionApplicable: Boolean,
 ) {
-    val navigate: (NavKey) -> Unit = backStack::add
+    val navigate: (NavKey) -> Unit = { route ->
+        if (backStack.lastOrNull() != route) backStack.add(route)
+    }
     val goBack: () -> Unit = { backStack.removeLastOrNull() }
     val navigateOrReuse: (NavKey) -> Unit = backStack::navigateOrReuse
 
@@ -401,6 +423,8 @@ private fun EntryProviderScope<NavKey>.setupEntries(
     entry<UsersRoute> {
         UsersScreen(
             navigateToHome = dropUnlessResumed { onSetupComplete() },
+            navigateToLogin =
+                resumedAction { username -> navigate(LoginRoute(username = username)) },
             onChangeServerClick = dropUnlessResumed { navigateOrReuse(ServersRoute) },
             onAddClick = dropUnlessResumed { navigate(LoginRoute()) },
             onBackClick = dropUnlessResumed { goBack() },
@@ -447,7 +471,13 @@ private fun EntryProviderScope<NavKey>.mainEntries(
                         ),
                     )
                 },
-            onSearchClick = dropUnlessResumed { onSearchClick() },
+            onSearchClick =
+                dropUnlessResumed {
+                    dev.jdtech.jellyfin.betterfin.search.SearchScope.set(
+                        dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind.ALL,
+                    )
+                    onSearchClick()
+                },
             onSettingsClick =
                 dropUnlessResumed {
                     navigator.navigate(SettingsRoute(indexes = listOf(CoreR.string.title_settings)))
@@ -461,6 +491,14 @@ private fun EntryProviderScope<NavKey>.mainEntries(
             onItemClick = resumedAction { item -> navigateToItem(navigator, item) },
             onFavoritesClick = dropUnlessResumed { navigator.navigate(FavoritesRoute) },
             searchBarState = searchBarState,
+        )
+    }
+    entry<ScopedSearchRoute> {
+        MediaScreen(
+            onItemClick = resumedAction { item -> navigateToItem(navigator, item) },
+            onFavoritesClick = dropUnlessResumed { navigator.navigate(FavoritesRoute) },
+            searchBarState = searchBarState,
+            onSearchBack = dropUnlessResumed { navigator.goBack() },
         )
     }
     entry<DownloadsRoute> {
@@ -481,6 +519,13 @@ private fun EntryProviderScope<NavKey>.mainEntries(
             libraryType = key.libraryType,
             onItemClick = resumedAction { item -> navigateToItem(navigator, item) },
             navigateBack = dropUnlessResumed { navigator.goBack() },
+            onSearchClick =
+                dropUnlessResumed {
+                    val kind =
+                        dev.jdtech.jellyfin.betterfin.search.SearchScope.forLibrary(key.libraryType)
+                    dev.jdtech.jellyfin.betterfin.search.SearchScope.set(kind)
+                    navigator.push(ScopedSearchRoute(kind.name))
+                },
         )
     }
     entry<CollectionRoute> { key ->
@@ -583,7 +628,7 @@ private fun EntryProviderScope<NavKey>.mainEntries(
                     navigator.navigate(SettingsFileEditRoute(filePath = filePath))
                 },
             navigateToServers = dropUnlessResumed { navigator.navigate(ServersRoute) },
-            navigateToUsers = dropUnlessResumed { navigator.navigate(UsersRoute) },
+            navigateToUsers = dropUnlessResumed { navigator.navigateOrReuse(UsersRoute) },
             navigateToAbout = dropUnlessResumed { navigator.navigate(AboutRoute) },
             navigateToFeedback = dropUnlessResumed { navigator.navigate(FeedbackRoute) },
             navigateToHomeRows = dropUnlessResumed { navigator.navigate(HomeRowsRoute) },
@@ -608,9 +653,13 @@ private fun EntryProviderScope<NavKey>.mainEntries(
     }
     entry<HomeRowsRoute> {
         val betterfinViewModel: BetterfinViewModel = hiltViewModel()
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
         HomeRowsScreen(
             localStore = betterfinViewModel.localStore,
             navigateBack = dropUnlessResumed { navigator.goBack() },
+            onRebuildSearchCache = {
+                scope.launch { betterfinViewModel.searchIndexCoordinator.rebuild() }
+            },
         )
     }
     entry<PlaylistsRoute> {
@@ -618,22 +667,12 @@ private fun EntryProviderScope<NavKey>.mainEntries(
         val context = androidx.compose.ui.platform.LocalContext.current
         PlaylistsScreen(
             service = betterfinViewModel.libraryService,
-            onShuffle = { ids ->
-                if (ids.isNotEmpty()) {
-                    val intent = android.content.Intent(context, PlayerActivity::class.java)
-                    intent.putExtra("itemId", ids.first().toString())
-                    intent.putExtra(
-                        "itemKind",
-                        org.jellyfin.sdk.model.api.BaseItemKind.EPISODE.serialName,
-                    )
-                    intent.putExtra("startFromBeginning", true)
-                    intent.putExtra("showShuffle", true)
-                    intent.putStringArrayListExtra(
-                        "shuffleIds",
-                        ArrayList(ids.map { it.toString() }),
-                    )
-                    context.startActivity(intent)
-                }
+            onShuffle = { playlistId, ids ->
+                dev.jdtech.jellyfin.presentation.betterfin.startShufflePlayback(
+                    context,
+                    ids,
+                    dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleResume.playlistKey(playlistId),
+                )
             },
             navigateBack = dropUnlessResumed { navigator.goBack() },
         )

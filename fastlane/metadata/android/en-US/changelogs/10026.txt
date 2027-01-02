@@ -1,0 +1,3 @@
+Betterfin 0.9.26 for Android phones and tablets.
+
+Sign out returns to the user list and clears the saved session, so the next launch asks you to sign in. The server button keeps the fin and name where they were, and shows the server name above them. The loading indicator goes away after Home finishes loading.

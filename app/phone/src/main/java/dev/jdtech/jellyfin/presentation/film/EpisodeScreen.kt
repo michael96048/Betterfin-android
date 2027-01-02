@@ -356,6 +356,13 @@ private fun EpisodeScreenLayout(
                     item = episode,
                     onMarkPlayed = { onAction(EpisodeAction.MarkAsPlayed) },
                     onMarkUnplayed = { onAction(EpisodeAction.UnmarkAsPlayed) },
+                    onToggleFavorite = {
+                        if (episode.favorite) {
+                            onAction(EpisodeAction.UnmarkAsFavorite)
+                        } else {
+                            onAction(EpisodeAction.MarkAsFavorite)
+                        }
+                    },
                     onRemoveFromContinueWatching = {
                         onAction(EpisodeAction.RemoveFromContinueWatching)
                     },

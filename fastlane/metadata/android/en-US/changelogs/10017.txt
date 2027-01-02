@@ -1,0 +1,5 @@
+Betterfin 0.9.17 for Android phones and tablets.
+
+Launcher, adaptive, round, and themed icons use the Betterfin chrome fin artwork.
+Search waits for two characters and a short pause, shows on-device title matches immediately, then merges server results.
+Watch Later, Show-Shuffle watch-state restore, and next-episode resume are included.

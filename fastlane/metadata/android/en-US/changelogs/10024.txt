@@ -1,0 +1,11 @@
+Betterfin 0.9.24 for Android phones and tablets.
+
+The options menu on Home rows, library titles, and details pages can add a movie, series, season, or episode to Favorites, or remove it. The menu shows Add to Favorites or Remove from Favorites for the current title.
+
+Tap the loading indicator at the top of Home to see what is running, including title-list progress for fast search and whether the server is slow to respond.
+
+When the title list is built for the first time, rebuilt, or refreshed for a large library change, a short banner says setup may take a minute. The banner hides on its own and does not appear on normal launches.
+
+Launch opens Home with the last signed-in user. The user picker appears only when there is no saved session or the saved session is no longer valid. Switch user and Sign out stay in Settings.
+
+Home shows the connected server's name above the server button. The name updates when you switch servers.

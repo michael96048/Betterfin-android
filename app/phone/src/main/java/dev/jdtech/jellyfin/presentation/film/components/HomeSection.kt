@@ -33,6 +33,7 @@ fun HomeSection(
     preferSeriesPoster: Boolean = false,
     onMarkPlayed: ((FindroidItem) -> Unit)? = null,
     onMarkUnplayed: ((FindroidItem) -> Unit)? = null,
+    onToggleFavorite: ((FindroidItem) -> Unit)? = null,
 ) {
     Column(modifier = modifier) {
         Box(modifier = Modifier.fillMaxWidth().height(42.dp).padding(itemsPadding)) {
@@ -57,6 +58,7 @@ fun HomeSection(
                     onOverflowRemove = onRemove?.let { remove -> { remove(item) } },
                     onMarkPlayed = onMarkPlayed?.let { mark -> { mark(item) } },
                     onMarkUnplayed = onMarkUnplayed?.let { mark -> { mark(item) } },
+                    onToggleFavorite = onToggleFavorite?.let { toggle -> { toggle(item) } },
                 )
             }
         }

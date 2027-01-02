@@ -314,6 +314,8 @@ private fun MovieScreenLayout(
                         onWatchNow = { onAction(MovieAction.Play(startFromBeginning = false)) },
                         onRemindUpgrade = { onAction(MovieAction.RemindWhenUpgraded) },
                         onPlayTrailer = { uri -> onAction(MovieAction.PlayTrailer(uri)) },
+                        watchLaterSaved = state.watchLaterSaved,
+                        onToggleWatchLater = { onAction(MovieAction.ToggleWatchLater) },
                     )
                     Spacer(Modifier.height(MaterialTheme.spacings.medium))
                     InfoText(
@@ -347,6 +349,13 @@ private fun MovieScreenLayout(
                     item = movie,
                     onMarkPlayed = { onAction(MovieAction.MarkAsPlayed) },
                     onMarkUnplayed = { onAction(MovieAction.UnmarkAsPlayed) },
+                    onToggleFavorite = {
+                        if (movie.favorite) {
+                            onAction(MovieAction.UnmarkAsFavorite)
+                        } else {
+                            onAction(MovieAction.MarkAsFavorite)
+                        }
+                    },
                     onRemoveFromContinueWatching =
                         if (movie.playbackPositionTicks > 0) {
                             { onAction(MovieAction.RemoveFromContinueWatching) }

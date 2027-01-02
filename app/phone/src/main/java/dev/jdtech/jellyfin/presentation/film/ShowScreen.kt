@@ -114,6 +114,7 @@ fun ShowScreen(
                         dev.jdtech.jellyfin.presentation.betterfin.startShufflePlayback(
                             context,
                             ids,
+                            dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleResume.showKey(showId),
                         )
                     }
                 }
@@ -126,6 +127,7 @@ fun ShowScreen(
                         dev.jdtech.jellyfin.presentation.betterfin.startShufflePlayback(
                             context,
                             ids,
+                            dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleResume.showKey(showId),
                         )
                     }
                 }
@@ -245,6 +247,8 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
                     BetterfinDetailsExtras(
                         show = show,
                         onPlayTrailer = { uri -> onAction(ShowAction.PlayTrailer(uri)) },
+                        watchLaterSaved = state.watchLaterSaved,
+                        onToggleWatchLater = { onAction(ShowAction.ToggleWatchLater) },
                     )
                     Spacer(Modifier.height(MaterialTheme.spacings.small))
                     androidx.compose.foundation.layout.Row(
@@ -340,6 +344,11 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
                                 onMarkUnplayed = {
                                     onAction(ShowAction.MarkSeasonUnplayed(season.id))
                                 },
+                                onToggleFavorite = {
+                                    onAction(
+                                        ShowAction.ToggleSeasonFavorite(season.id, season.favorite),
+                                    )
+                                },
                             )
                         }
                     }
@@ -370,6 +379,13 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
                     item = show,
                     onMarkPlayed = { onAction(ShowAction.MarkAsPlayed) },
                     onMarkUnplayed = { onAction(ShowAction.UnmarkAsPlayed) },
+                    onToggleFavorite = {
+                        if (show.favorite) {
+                            onAction(ShowAction.UnmarkAsFavorite)
+                        } else {
+                            onAction(ShowAction.MarkAsFavorite)
+                        }
+                    },
                 )
             }
         }

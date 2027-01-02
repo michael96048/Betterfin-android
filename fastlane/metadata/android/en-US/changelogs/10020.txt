@@ -1,0 +1,4 @@
+Betterfin 0.9.20 for Android phones and tablets.
+
+Episode resume and seeking on remuxed or transcoded streams start at the requested time on the server instead of seeking inside an unfinished stream. Auto quality waits until the resume point is reached and reloads keep that position. Progress is not reported as zero while a resume is still pending.
+Show-Shuffle keeps the saved resume point until playback reaches it, and Resume episode is shown as the default action.

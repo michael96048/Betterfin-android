@@ -59,6 +59,7 @@ fun UsersScreen(
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
             is UsersEvent.NavigateToHome -> navigateToHome()
+            is UsersEvent.NavigateToLogin -> onPublicUserClick(event.username)
         }
     }
 

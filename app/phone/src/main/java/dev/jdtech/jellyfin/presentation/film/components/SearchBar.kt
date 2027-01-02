@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.presentation.film.components
 import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -49,8 +50,6 @@ import dev.jdtech.jellyfin.film.presentation.search.SearchAction
 import dev.jdtech.jellyfin.film.presentation.search.SearchState
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.presentation.utils.GridCellsAdaptiveWithMinColumns
-import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -61,6 +60,8 @@ fun FilmSearchBar(
     modifier: Modifier = Modifier,
     paddingStart: Dp = 0.dp,
     paddingEnd: Dp = 0.dp,
+    placeholder: String = stringResource(FilmR.string.search_placeholder),
+    onExpandedBack: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -99,10 +100,6 @@ fun FilmSearchBar(
     LaunchedEffect(textFieldState) {
         snapshotFlow { textFieldState.text.toString() }
             .collect { query ->
-                if (query.isNotBlank()) {
-                    // Debounce scales with input length. Max debounce of 300ms.
-                    delay(minOf(50L + (query.count() * 50L), 300L).milliseconds)
-                }
                 onAction(SearchAction.Search(query))
             }
     }
@@ -117,7 +114,7 @@ fun FilmSearchBar(
             },
             placeholder = {
                 Text(
-                    text = stringResource(FilmR.string.search_placeholder),
+                    text = placeholder,
                     overflow = TextOverflow.Ellipsis,
                     maxLines = 1,
                 )
@@ -127,7 +124,13 @@ fun FilmSearchBar(
                     ->
                     if (targetExpanded) {
                         IconButton(
-                            onClick = { scope.launch { searchBarState.animateToCollapsed() } },
+                            onClick = {
+                                if (onExpandedBack != null) {
+                                    onExpandedBack()
+                                } else {
+                                    scope.launch { searchBarState.animateToCollapsed() }
+                                }
+                            },
                         ) {
                             Icon(
                                 painter = painterResource(CoreR.drawable.ic_arrow_left),
@@ -189,6 +192,11 @@ fun FilmSearchBar(
     )
 
     ExpandedFullScreenSearchBar(state = searchBarState, inputField = inputField) {
+        // The expanded search is a dialog, so its own back handler only collapses the bar.
+        // Scoped library search must leave the dialog and return to the library instead.
+        if (onExpandedBack != null) {
+            BackHandler(enabled = expanded, onBack = onExpandedBack)
+        }
         LazyVerticalGrid(
             columns = GridCellsAdaptiveWithMinColumns(minSize = 160.dp, minColumns = 2),
             modifier = Modifier.fillMaxSize(),

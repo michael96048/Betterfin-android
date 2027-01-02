@@ -27,6 +27,7 @@ fun ItemOverflowMenu(
     onMarkPlayed: (() -> Unit)? = null,
     onMarkUnplayed: (() -> Unit)? = null,
     onRemoveFromContinueWatching: (() -> Unit)? = null,
+    onToggleFavorite: (() -> Unit)? = null,
     large: Boolean = false,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -66,6 +67,28 @@ fun ItemOverflowMenu(
                     onClick = {
                         menuOpen = false
                         onMarkUnplayed()
+                    },
+                )
+            }
+            if (
+                onToggleFavorite != null &&
+                    dev.jdtech.jellyfin.betterfin.favorite.FavoriteAction.supported(item)
+            ) {
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            stringResource(
+                                if (item.favorite) {
+                                    R.string.remove_from_favorites
+                                } else {
+                                    R.string.add_to_favorites
+                                },
+                            ),
+                        )
+                    },
+                    onClick = {
+                        menuOpen = false
+                        onToggleFavorite()
                     },
                 )
             }

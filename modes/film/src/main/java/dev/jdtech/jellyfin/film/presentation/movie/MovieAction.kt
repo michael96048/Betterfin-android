@@ -24,4 +24,6 @@ sealed interface MovieAction {
     data object RemindWhenUpgraded : MovieAction
 
     data object RemoveFromContinueWatching : MovieAction
+
+    data object ToggleWatchLater : MovieAction
 }

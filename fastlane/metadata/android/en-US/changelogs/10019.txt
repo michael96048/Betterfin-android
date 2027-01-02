@@ -1,0 +1,5 @@
+Betterfin 0.9.19 for Android phones and tablets.
+
+Episodes and movies resume from the saved position, including next, previous, and Play from the details page. Progress is not reported until that resume seek finishes, so a failed start cannot overwrite the saved position with zero.
+The player seek bar accepts tap and drag while controls are visible.
+Show-Shuffle asks whether to resume an unfinished shuffled episode or start a new one. Shuffle resume uses a local shuffle position and still leaves regular watch state unchanged.

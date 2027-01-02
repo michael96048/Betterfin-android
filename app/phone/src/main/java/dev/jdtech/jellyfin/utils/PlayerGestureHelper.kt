@@ -583,6 +583,12 @@ class PlayerGestureHelper(
 
         @Suppress("ClickableViewAccessibility")
         playerView.setOnTouchListener { _, event ->
+            if (PlayerSeekBarTouches.forward(playerView, event)) {
+                return@setOnTouchListener true
+            }
+            if (touchHitsVisibleControls(event)) {
+                return@setOnTouchListener false
+            }
             if (playerView.useController) {
                 currentNumberOfPointers = event.pointerCount
                 when (event.pointerCount) {
@@ -602,5 +608,22 @@ class PlayerGestureHelper(
             releaseAction(event)
             true
         }
+    }
+
+    private fun touchHitsVisibleControls(event: MotionEvent): Boolean {
+        if (!playerView.isControllerFullyVisible) return false
+        val controller = playerView.findViewById<View>(dev.jdtech.jellyfin.R.id.player_controls)
+        val timeBar = playerView.findViewById<View>(androidx.media3.ui.R.id.exo_progress)
+        return hitsView(timeBar, event) || hitsView(controller, event)
+    }
+
+    private fun hitsView(view: View?, event: MotionEvent): Boolean {
+        if (view == null || !view.isVisible) return false
+        val loc = IntArray(2)
+        view.getLocationOnScreen(loc)
+        return event.rawX >= loc[0] &&
+            event.rawX <= loc[0] + view.width &&
+            event.rawY >= loc[1] &&
+            event.rawY <= loc[1] + view.height
     }
 }

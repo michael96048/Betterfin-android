@@ -46,6 +46,7 @@ fun ItemCard(
     onOverflowRemove: (() -> Unit)? = null,
     onMarkPlayed: (() -> Unit)? = null,
     onMarkUnplayed: (() -> Unit)? = null,
+    onToggleFavorite: (() -> Unit)? = null,
     showOverflow: Boolean = true,
 ) {
     val width =
@@ -91,7 +92,10 @@ fun ItemCard(
                 }
                 if (
                     showOverflow &&
-                        (onMarkPlayed != null || onMarkUnplayed != null || onOverflowRemove != null)
+                        (onMarkPlayed != null ||
+                            onMarkUnplayed != null ||
+                            onOverflowRemove != null ||
+                            onToggleFavorite != null)
                 ) {
                     Box(
                         modifier =
@@ -103,6 +107,7 @@ fun ItemCard(
                             onMarkPlayed = onMarkPlayed,
                             onMarkUnplayed = onMarkUnplayed,
                             onRemoveFromContinueWatching = onOverflowRemove,
+                            onToggleFavorite = onToggleFavorite,
                             large = true,
                         )
                     }

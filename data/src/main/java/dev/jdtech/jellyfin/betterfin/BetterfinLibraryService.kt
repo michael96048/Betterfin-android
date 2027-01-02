@@ -62,8 +62,13 @@ constructor(
     private val repository: JellyfinRepository,
     private val database: ServerDatabaseDao,
     private val localStore: BetterfinLocalStore,
+    private val shuffleWatchStore: dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleWatchStore,
 ) {
-    suspend fun searchMoviesAndShows(query: String): List<FindroidItem> =
+    suspend fun searchMoviesAndShows(
+        query: String,
+        kind: dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind =
+            dev.jdtech.jellyfin.betterfin.search.SearchScope.kind.value,
+    ): List<FindroidItem> =
         withContext(Dispatchers.IO) {
             if (query.isBlank()) return@withContext emptyList()
             val collected = linkedMapOf<UUID, FindroidItem>()
@@ -73,7 +78,10 @@ constructor(
                         .getItems(
                             jellyfinApi.userId!!,
                             searchTerm = fallback,
-                            includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
+                            includeItemTypes =
+                                dev.jdtech.jellyfin.betterfin.search.SearchScope.includeItemTypes(
+                                    kind,
+                                ),
                             recursive = true,
                             limit = 50,
                         )
@@ -83,7 +91,7 @@ constructor(
                     .getOrDefault(emptyList())
                 for (dto in items) {
                     val item = dto.toFindroidItem(repository, database) ?: continue
-                    if (item is FindroidMovie || item is FindroidShow) {
+                    if (dev.jdtech.jellyfin.betterfin.search.SearchScope.matches(item, kind)) {
                         collected.putIfAbsent(item.id, item)
                     }
                 }
@@ -169,9 +177,11 @@ constructor(
         }
         ContinueWatchingLoad(
             items =
-                dev.jdtech.jellyfin.betterfin.home.UnifiedContinueWatching.merge(
-                    resume,
-                    filledNextUp,
+                shuffleWatchStore.filterContinueWatching(
+                    dev.jdtech.jellyfin.betterfin.home.UnifiedContinueWatching.merge(
+                        resume,
+                        filledNextUp,
+                    ),
                 ),
             ok = resumeResult.isSuccess || nextUpResult.isSuccess,
         )
@@ -208,8 +218,10 @@ constructor(
 
     suspend fun filterHiddenNextUp(items: List<FindroidEpisode>): List<FindroidEpisode> {
         val hidden = hiddenNextUpSeriesIds().map { it.lowercase() }.toSet()
-        if (hidden.isEmpty()) return items
-        return items.filter { it.seriesId.toString().lowercase() !in hidden }
+        val visible =
+            if (hidden.isEmpty()) items
+            else items.filter { it.seriesId.toString().lowercase() !in hidden }
+        return shuffleWatchStore.filterContinueWatching(visible).filterIsInstance<FindroidEpisode>()
     }
 
     suspend fun resetSeriesForRewatch(seriesId: UUID): Boolean =
@@ -270,6 +282,45 @@ constructor(
             }
         }
 
+    private val playlistArtCache = mutableMapOf<String, List<String>>()
+
+    suspend fun playlistPosterUrls(playlistId: UUID): List<String> {
+        val key = playlistId.toString().lowercase()
+        playlistArtCache[key]?.let {
+            return it
+        }
+        val items = runCatching {
+            withContext(Dispatchers.IO) {
+                jellyfinApi.api.playlistApi
+                    .getPlaylistItems(playlistId = playlistId, userId = jellyfinApi.userId)
+                    .content
+                    .items
+            }
+        }
+            .getOrDefault(emptyList())
+        val serverIds =
+            dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.uniqueArtIds(
+                items.map { item ->
+                    dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.PlaylistArtItem(
+                        type = item.type?.serialName ?: item.type?.name,
+                        id = item.id.toString(),
+                        seriesId = item.seriesId?.toString(),
+                    )
+                },
+            )
+        val ids =
+            dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.artIdsOrLocalSeries(
+                serverIds,
+                if (serverIds.isEmpty()) getSeriesIds(playlistId) else emptyList(),
+            )
+        val baseUrl = repository.getBaseUrl()
+        val urls =
+            ids.map { dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.posterUrl(baseUrl, it) }
+                .filter { it.isNotBlank() }
+        playlistArtCache[key] = urls
+        return urls
+    }
+
     suspend fun listPlaylists(): List<BetterfinPlaylist> =
         withContext(Dispatchers.IO) {
             val items = runCatching {
@@ -326,6 +377,7 @@ constructor(
             ids += seriesId.toString()
         }
         localStore.setLocalShowPlaylistIds(playlistId.toString(), ids)
+        playlistArtCache.remove(playlistId.toString().lowercase())
         return writeShowPlaylistIds(playlistId.toString(), ids)
     }
 

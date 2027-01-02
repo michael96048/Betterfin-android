@@ -151,6 +151,16 @@ constructor(
                     loadItems()
                 }
             }
+            is LibraryAction.ToggleFavorite -> {
+                viewModelScope.launch {
+                    if (action.item.favorite) {
+                        jellyfinRepository.unmarkAsFavorite(action.item.id)
+                    } else {
+                        jellyfinRepository.markAsFavorite(action.item.id)
+                    }
+                    loadItems()
+                }
+            }
             else -> Unit
         }
     }

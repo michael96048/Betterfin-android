@@ -24,11 +24,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.presentation.components.UserAvatar
 import dev.jdtech.jellyfin.presentation.components.rememberUserPrimaryImageUrl
@@ -40,6 +44,7 @@ import java.util.UUID
 @Composable
 fun HomeHeader(
     serverName: String,
+    serverCaption: String = "",
     isLoading: Boolean,
     isError: Boolean,
     onServerClick: () -> Unit,
@@ -50,6 +55,7 @@ fun HomeHeader(
     modifier: Modifier = Modifier,
     userName: String = "",
     userId: UUID? = null,
+    onLoadingClick: () -> Unit = onRetryClick,
 ) {
     val isOfflineMode = LocalOfflineMode.current
 
@@ -59,28 +65,57 @@ fun HomeHeader(
     ) {
         Surface(
             onClick = onServerClick,
-            modifier = Modifier.fillMaxHeight().weight(1f, fill = false),
+            modifier = Modifier.fillMaxHeight().weight(1f, fill = false).testTag("server-pill"),
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = MaterialTheme.spacings.medium),
-                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    painter = painterResource(CoreR.drawable.ic_logo),
-                    contentDescription = null,
-                    modifier = Modifier.size(32.dp),
-                    tint = Color.Unspecified,
-                )
-                Text(
-                    text = serverName,
-                    overflow = TextOverflow.Ellipsis,
-                    maxLines = 1,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.animateContentSize(),
-                )
+            // The unchanged 0.9.23 row is the only child that sizes the pill. The caption is an
+            // overlay, so it cannot widen the pill or move the fin.
+            Box(modifier = Modifier.fillMaxHeight()) {
+                Row(
+                    modifier =
+                        Modifier.align(Alignment.Center)
+                            .padding(horizontal = MaterialTheme.spacings.medium)
+                            .testTag("server-pill-row"),
+                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.foundation.Image(
+                        painter = painterResource(CoreR.drawable.ic_logo),
+                        contentDescription = null,
+                        modifier =
+                            Modifier.height(28.dp).aspectRatio(256f / 101f).testTag("server-fin"),
+                    )
+                    Text(
+                        text = serverName,
+                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 1,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.animateContentSize(),
+                    )
+                }
+                if (serverCaption.isNotBlank()) {
+                    Box(Modifier.matchParentSize()) {
+                        Text(
+                            text = serverCaption,
+                            modifier =
+                                Modifier.align(Alignment.TopCenter)
+                                    .fillMaxWidth()
+                                    .height(12.dp)
+                                    .testTag("server-caption"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style =
+                                MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.sp,
+                                    lineHeight = 12.sp,
+                                ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            softWrap = false,
+                        )
+                    }
+                }
             }
         }
 
@@ -105,26 +140,33 @@ fun HomeHeader(
                 }
             }
 
-            AnimatedVisibility(visible = isLoading || isError, enter = fadeIn(), exit = fadeOut()) {
-                Surface(
-                    onClick = onRetryClick,
-                    modifier = Modifier.fillMaxHeight().aspectRatio(1f),
-                    enabled = !isLoading,
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    Box {
-                        when {
-                            isError -> {
-                                Icon(
-                                    painter = painterResource(CoreR.drawable.ic_rotate_ccw),
-                                    contentDescription = null,
-                                    modifier = Modifier.align(Alignment.Center),
-                                )
-                            }
-                            isLoading -> {
-                                Box(modifier = Modifier.size(32.dp).align(Alignment.Center)) {
-                                    CircularProgressIndicator()
+            // Keep this slot the same size while loading and after it settles, so the server pill
+            // does not grow when the spinner leaves the row.
+            Box(modifier = Modifier.size(56.dp).testTag("loading-slot")) {
+                if (isLoading || isError) {
+                    Surface(
+                        onClick = if (isLoading) onLoadingClick else onRetryClick,
+                        modifier =
+                            Modifier.fillMaxHeight().aspectRatio(1f).semantics {
+                                contentDescription = "Loading status"
+                            },
+                        enabled = true,
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ) {
+                        Box {
+                            when {
+                                isError && !isLoading -> {
+                                    Icon(
+                                        painter = painterResource(CoreR.drawable.ic_rotate_ccw),
+                                        contentDescription = null,
+                                        modifier = Modifier.align(Alignment.Center),
+                                    )
+                                }
+                                isLoading -> {
+                                    Box(modifier = Modifier.size(32.dp).align(Alignment.Center)) {
+                                        CircularProgressIndicator()
+                                    }
                                 }
                             }
                         }

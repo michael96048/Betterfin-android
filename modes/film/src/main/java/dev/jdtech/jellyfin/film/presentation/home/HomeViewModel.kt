@@ -7,6 +7,8 @@ import dev.jdtech.jellyfin.betterfin.BetterfinLibraryService
 import dev.jdtech.jellyfin.betterfin.home.HomeRowCatalog
 import dev.jdtech.jellyfin.betterfin.home.HomeRowSnapshot
 import dev.jdtech.jellyfin.betterfin.prefs.BetterfinLocalStore
+import dev.jdtech.jellyfin.betterfin.search.SearchIndexCoordinator
+import dev.jdtech.jellyfin.betterfin.watchlater.WatchLaterRepository
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.film.R as FilmR
 import dev.jdtech.jellyfin.models.CollectionType
@@ -45,6 +47,8 @@ constructor(
     val database: ServerDatabaseDao,
     private val betterfinLibraryService: BetterfinLibraryService,
     private val betterfinLocalStore: BetterfinLocalStore,
+    private val watchLaterRepository: WatchLaterRepository,
+    private val searchIndexCoordinator: SearchIndexCoordinator,
 ) : ViewModel() {
     private val _state = MutableStateFlow(HomeState())
     val state = _state.asStateFlow()
@@ -80,7 +84,7 @@ constructor(
                 _state.update { it.copy(isLoading = true, error = null) }
                 try {
                     appPreferences.getValue(appPreferences.currentServer)?.let { serverId ->
-                        loadServerName(serverId)
+                        kotlinx.coroutines.withTimeoutOrNull(8_000L) { loadServerName(serverId) }
                     }
 
                     val rows = betterfinLocalStore.homeRows()
@@ -91,6 +95,7 @@ constructor(
                     runCatching { hydrateSnapshots() }
                         .onFailure { Timber.e(it, "Failed to hydrate home snapshots") }
 
+                    searchIndexCoordinator.onResume()
                     recommendedJob =
                         viewModelScope.launch(Dispatchers.Default) {
                             loadSection("recommended", core = false) { loadRecommended() }
@@ -101,6 +106,9 @@ constructor(
                                     loadSection("suggestions", core = true) { loadSuggestions() }
                                 },
                                 async { loadSection("resume", core = true) { loadResumeItems() } },
+                                async {
+                                    loadSection("watchLater", core = false) { loadWatchLater() }
+                                },
                                 async {
                                     loadSection("pinned", core = false) { loadPinnedPlaylists() }
                                 },
@@ -127,6 +135,9 @@ constructor(
                     }
                 } catch (e: Exception) {
                     Timber.e(e, "Home load failed")
+                    if (dev.jdtech.jellyfin.betterfin.session.LaunchSession.isUnauthorized(e)) {
+                        runCatching { repository.clearRejectedSession() }
+                    }
                     val hasContent =
                         _state.value.suggestionsSection != null ||
                             _state.value.resumeSection != null ||
@@ -141,8 +152,10 @@ constructor(
                             )
                         }
                     }
+                } finally {
+                    _state.update { it.copy(isLoading = false) }
+                    dev.jdtech.jellyfin.betterfin.status.LoadStatus.clearHomeTasks()
                 }
-                _state.update { it.copy(isLoading = false) }
             }
     }
 
@@ -179,12 +192,41 @@ constructor(
         core: Boolean,
         load: suspend () -> Unit,
     ): SectionResult {
+        val label =
+            when (name) {
+                "resume" -> "Refreshing Continue Watching"
+                "suggestions" -> "Loading Home rows"
+                "views" -> "Loading Recently Added"
+                "recommended" -> "Loading Recommended for You"
+                "watchLater" -> "Loading Watch Later"
+                "pinned" -> "Loading pinned playlists"
+                else -> "Loading Home rows"
+            }
+        dev.jdtech.jellyfin.betterfin.status.LoadStatus.homeStarted(label)
+        var failed = false
         return try {
-            load()
+            kotlinx.coroutines.withTimeout(20_000L) { load() }
             SectionResult(core = core, ok = true)
-        } catch (e: Exception) {
-            Timber.e(e, "Home section $name failed")
+        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+            failed = true
+            Timber.e(e, "Home section $name timed out")
             SectionResult(core = core, ok = false)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            failed = true
+            throw e
+        } catch (e: Exception) {
+            failed = true
+            Timber.e(e, "Home section $name failed")
+            if (dev.jdtech.jellyfin.betterfin.session.LaunchSession.isUnauthorized(e)) {
+                runCatching {
+                    kotlinx.coroutines.withTimeoutOrNull(4_000L) {
+                        repository.clearRejectedSession()
+                    }
+                }
+            }
+            SectionResult(core = core, ok = false)
+        } finally {
+            dev.jdtech.jellyfin.betterfin.status.LoadStatus.homeFinished(label, failed = failed)
         }
     }
 
@@ -193,6 +235,13 @@ constructor(
         if (server != null) {
             _state.update { it.copy(server = server) }
         }
+        val publicName = runCatching { repository.getPublicSystemInfo().serverName }.getOrNull()
+        val caption =
+            dev.jdtech.jellyfin.betterfin.server.ServerDisplayName.choose(
+                publicName,
+                server?.name,
+            )
+        _state.update { it.copy(serverCaption = caption) }
         val user = database.getServerCurrentUser(serverId)
         if (user != null) {
             _state.update { it.copy(userName = user.name, userId = user.id) }
@@ -337,6 +386,27 @@ constructor(
         return serverId to userId
     }
 
+    private suspend fun loadWatchLater() {
+        if (!betterfinLocalStore.homeRows().first { it.id == HomeRowCatalog.WATCH_LATER }.visible) {
+            _state.update { it.copy(watchLaterSection = null) }
+            return
+        }
+        val items = watchLaterRepository.items()
+        val section =
+            if (items.isEmpty()) {
+                null
+            } else {
+                HomeItem.Section(
+                    HomeSection(
+                        UUID.fromString("6f2a1c90-4d77-4b18-9e21-0a8c5d3f7b12"),
+                        UiText.StringResource(FilmR.string.watch_later),
+                        items,
+                    ),
+                )
+            }
+        _state.update { it.copy(watchLaterSection = section) }
+    }
+
     private suspend fun loadPinnedPlaylists() {
         if (
             !betterfinLocalStore
@@ -401,8 +471,66 @@ constructor(
             is HomeAction.OnMarkUnplayed -> {
                 markUnplayed(action.item)
             }
+            is HomeAction.OnToggleFavorite -> {
+                toggleFavorite(action.item)
+            }
             else -> Unit
         }
+    }
+
+    private fun toggleFavorite(item: FindroidItem) {
+        if (!dev.jdtech.jellyfin.betterfin.favorite.FavoriteAction.supported(item)) return
+        val current = currentHomeItem(item.id) ?: item
+        val nextFavorite = !current.favorite
+        applyFavorite(item.id, nextFavorite)
+        viewModelScope.launch {
+            try {
+                if (nextFavorite) {
+                    repository.markAsFavorite(item.id)
+                } else {
+                    repository.unmarkAsFavorite(item.id)
+                }
+            } catch (e: Exception) {
+                Timber.e(e, "Favorite toggle failed")
+                applyFavorite(item.id, current.favorite)
+            }
+        }
+    }
+
+    private fun currentHomeItem(itemId: UUID): FindroidItem? {
+        val state = _state.value
+        val pools =
+            listOf(
+                state.suggestionsSection?.items.orEmpty(),
+                state.resumeSection?.homeSection?.items.orEmpty(),
+                state.nextUpSection?.homeSection?.items.orEmpty(),
+                state.recommendedSection?.homeSection?.items.orEmpty(),
+                state.watchLaterSection?.homeSection?.items.orEmpty(),
+                state.pinnedSection?.homeSection?.items.orEmpty(),
+                state.views.flatMap { it.view.items },
+            )
+        return pools.firstNotNullOfOrNull { items -> items.firstOrNull { it.id == itemId } }
+    }
+
+    private fun applyFavorite(itemId: UUID, favorite: Boolean) {
+        _state.update { state ->
+            state.copy(
+                suggestionsSection =
+                    state.suggestionsSection?.let { section ->
+                        section.copy(
+                            items = section.items.map { it.withFavorite(itemId, favorite) },
+                        )
+                    },
+                resumeSection = state.resumeSection?.withFavorite(itemId, favorite),
+                nextUpSection = state.nextUpSection?.withFavorite(itemId, favorite),
+                recommendedSection = state.recommendedSection?.withFavorite(itemId, favorite),
+                watchLaterSection = state.watchLaterSection?.withFavorite(itemId, favorite),
+                pinnedSection = state.pinnedSection?.withFavorite(itemId, favorite),
+                views = state.views.map { it.withFavorite(itemId, favorite) },
+            )
+        }
+        persistContinueWatchingSnapshot(_state.value.resumeSection?.homeSection?.items.orEmpty())
+        persistRecommendedSnapshot(_state.value.recommendedSection?.homeSection?.items.orEmpty())
     }
 
     private fun markPlayed(item: FindroidItem) {
@@ -548,6 +676,27 @@ private fun HomeItem.Section.withPlayed(itemId: UUID, played: Boolean): HomeItem
 
 private fun HomeItem.ViewItem.withPlayed(itemId: UUID, played: Boolean): HomeItem.ViewItem {
     return copy(view = view.copy(items = view.items.map { it.withPlayed(itemId, played) }))
+}
+
+private fun HomeItem.Section.withFavorite(itemId: UUID, favorite: Boolean): HomeItem.Section {
+    return HomeItem.Section(
+        homeSection.copy(items = homeSection.items.map { it.withFavorite(itemId, favorite) }),
+    )
+}
+
+private fun HomeItem.ViewItem.withFavorite(itemId: UUID, favorite: Boolean): HomeItem.ViewItem {
+    return copy(view = view.copy(items = view.items.map { it.withFavorite(itemId, favorite) }))
+}
+
+private fun FindroidItem.withFavorite(itemId: UUID, favorite: Boolean): FindroidItem {
+    if (id != itemId) return this
+    return when (this) {
+        is FindroidMovie -> copy(favorite = favorite)
+        is FindroidEpisode -> copy(favorite = favorite)
+        is FindroidShow -> copy(favorite = favorite)
+        is FindroidSeason -> copy(favorite = favorite)
+        else -> this
+    }
 }
 
 private fun FindroidItem.withPlayed(itemId: UUID, played: Boolean): FindroidItem {

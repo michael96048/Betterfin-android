@@ -29,4 +29,6 @@ sealed interface SeasonAction {
     data class MarkEpisodePlayed(val episodeId: UUID) : SeasonAction
 
     data class MarkEpisodeUnplayed(val episodeId: UUID) : SeasonAction
+
+    data class ToggleEpisodeFavorite(val episodeId: UUID, val favorite: Boolean) : SeasonAction
 }

@@ -81,10 +81,21 @@ interface ServerDatabaseDao {
     @Query("UPDATE servers SET currentUserId = :userId WHERE id = :serverId")
     suspend fun updateServerCurrentUser(serverId: String, userId: UUID)
 
+    @Query("UPDATE servers SET currentUserId = NULL WHERE id = :serverId")
+    suspend fun clearServerCurrentUser(serverId: String)
+
+    @Query("UPDATE users SET accessToken = NULL WHERE id = :userId")
+    suspend fun clearUserAccessToken(userId: UUID)
+
     @Query(
         "SELECT * FROM users WHERE id = (SELECT currentUserId FROM servers WHERE id = :serverId)",
     )
     suspend fun getServerCurrentUser(serverId: String): User?
+
+    @Query(
+        "SELECT * FROM users WHERE id = (SELECT currentUserId FROM servers WHERE id = :serverId)",
+    )
+    fun observeServerCurrentUser(serverId: String): Flow<User?>
 
     @Query(
         "SELECT * FROM serverAddresses WHERE id = (SELECT currentServerAddressId FROM servers WHERE id = :serverId)",

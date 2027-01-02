@@ -22,6 +22,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object MediaRoute : NavKey
 
+@Serializable data class ScopedSearchRoute(val scope: String) : NavKey
+
 @Serializable data object DownloadsRoute : NavKey
 
 @Serializable

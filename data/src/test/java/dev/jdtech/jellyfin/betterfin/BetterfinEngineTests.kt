@@ -129,6 +129,214 @@ class BetterfinEngineTests {
     }
 
     @Test
+    fun searchScopeKeepsLibraryResultsToThatLibrary() {
+        val movie =
+            dev.jdtech.jellyfin.models.FindroidMovie(
+                id = java.util.UUID.fromString("11111111-1111-1111-1111-111111111111"),
+                name = "Sample",
+                originalTitle = null,
+                overview = "",
+                sources = emptyList(),
+                played = false,
+                favorite = false,
+                canPlay = true,
+                canDownload = false,
+                runtimeTicks = 0L,
+                playbackPositionTicks = 0L,
+                premiereDate = null,
+                people = emptyList(),
+                genres = emptyList(),
+                communityRating = null,
+                officialRating = null,
+                status = "",
+                productionYear = null,
+                endDate = null,
+                trailer = null,
+                images = dev.jdtech.jellyfin.models.FindroidImages(),
+                chapters = emptyList(),
+                trickplayInfo = null,
+            )
+        val show =
+            dev.jdtech.jellyfin.models.FindroidShow(
+                id = java.util.UUID.fromString("22222222-2222-2222-2222-222222222222"),
+                name = "Sample Show",
+                originalTitle = null,
+                overview = "",
+                sources = emptyList(),
+                seasons = emptyList(),
+                played = false,
+                favorite = false,
+                canPlay = true,
+                canDownload = false,
+                unplayedItemCount = null,
+                genres = emptyList(),
+                people = emptyList(),
+                runtimeTicks = 0L,
+                communityRating = null,
+                officialRating = null,
+                status = "",
+                productionYear = null,
+                endDate = null,
+                trailer = null,
+                images = dev.jdtech.jellyfin.models.FindroidImages(),
+            )
+        val scope = dev.jdtech.jellyfin.betterfin.search.SearchScope
+        assertEquals(
+            "Search TV Shows",
+            scope.title(dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind.SERIES),
+        )
+        assertEquals(
+            "Search Movies",
+            scope.title(dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind.MOVIE),
+        )
+        assertTrue(
+            scope.matches(show, dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind.SERIES),
+        )
+        assertFalse(
+            scope.matches(movie, dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind.SERIES),
+        )
+        assertTrue(
+            scope.matches(movie, dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind.MOVIE),
+        )
+        assertFalse(
+            scope.matches(show, dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind.MOVIE),
+        )
+        assertTrue(scope.matches(movie, dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind.ALL))
+        assertTrue(scope.matches(show, dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind.ALL))
+    }
+
+    @Test
+    fun emptyShowShufflePlaylistUsesLocalSeriesPosters() {
+        val art = dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt
+        assertEquals(
+            listOf("series-a", "series-b"),
+            art.artIdsOrLocalSeries(emptyList(), listOf("series-a", "series-a", "series-b")),
+        )
+        assertEquals(
+            listOf("movie-b"),
+            art.artIdsOrLocalSeries(listOf("movie-b"), listOf("series-a")),
+        )
+        assertTrue(art.artIdsOrLocalSeries(emptyList(), emptyList()).isEmpty())
+    }
+
+    @Test
+    fun playlistArtUsesUniqueSeriesAndMoviePosters() {
+        val ids =
+            dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.uniqueArtIds(
+                listOf(
+                    dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.PlaylistArtItem(
+                        "Episode",
+                        "ep1",
+                        "series-a",
+                    ),
+                    dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.PlaylistArtItem(
+                        "Episode",
+                        "ep2",
+                        "series-a",
+                    ),
+                    dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.PlaylistArtItem(
+                        "Movie",
+                        "movie-b",
+                        null,
+                    ),
+                    dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.PlaylistArtItem(
+                        "Series",
+                        "series-c",
+                        null,
+                    ),
+                    dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.PlaylistArtItem(
+                        "Movie",
+                        "movie-d",
+                        null,
+                    ),
+                    dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.PlaylistArtItem(
+                        "Movie",
+                        "movie-e",
+                        null,
+                    ),
+                ),
+            )
+        assertEquals(listOf("series-a", "movie-b", "series-c", "movie-d"), ids)
+        assertEquals(
+            "https://media.example/Items/series-a/Images/Primary?maxHeight=180&maxWidth=120&quality=80",
+            dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.posterUrl(
+                "https://media.example/",
+                "series-a",
+            ),
+        )
+    }
+
+    @Test
+    fun loadingSpinnerHidesAfterTheHardCap() {
+        val started = 1_000L
+        val busy =
+            dev.jdtech.jellyfin.betterfin.status.LoadStatusState(
+                homeTasks = listOf("Refreshing Continue Watching"),
+                waitingSinceMs = started,
+            )
+        assertTrue(busy.spinnerVisible(started + 4_500L))
+        assertFalse(busy.spinnerVisible(started + 15_000L))
+        assertFalse(
+            dev.jdtech.jellyfin.betterfin.status.LoadStatusState().spinnerVisible(started),
+        )
+    }
+
+    @Test
+    fun unauthorizedCheckIgnoresUnrelated401Text() {
+        assertFalse(
+            dev.jdtech.jellyfin.betterfin.session.LaunchSession.isUnauthorized(
+                Exception("item 4010 failed"),
+            ),
+        )
+        assertTrue(
+            dev.jdtech.jellyfin.betterfin.session.LaunchSession.isUnauthorized(
+                Exception("HTTP 401"),
+            ),
+        )
+    }
+
+    @Test
+    fun homeSnapshotKeepsFavoriteFlag() {
+        val movie =
+            dev.jdtech.jellyfin.models.FindroidMovie(
+                id = java.util.UUID.fromString("11111111-1111-1111-1111-111111111111"),
+                name = "Sample",
+                originalTitle = null,
+                overview = "",
+                sources = emptyList(),
+                played = false,
+                favorite = true,
+                canPlay = true,
+                canDownload = false,
+                runtimeTicks = 0L,
+                playbackPositionTicks = 0L,
+                premiereDate = null,
+                people = emptyList(),
+                genres = emptyList(),
+                communityRating = null,
+                officialRating = null,
+                status = "",
+                productionYear = null,
+                endDate = null,
+                trailer = null,
+                images = dev.jdtech.jellyfin.models.FindroidImages(),
+                chapters = emptyList(),
+                trickplayInfo = null,
+            )
+        val decoded =
+            dev.jdtech.jellyfin.betterfin.home.HomeRowSnapshot.decode(
+                dev.jdtech.jellyfin.betterfin.home.HomeRowSnapshot.encode(listOf(movie)),
+            )
+        assertEquals(true, decoded.single().favorite)
+        assertTrue(
+            dev.jdtech.jellyfin.betterfin.favorite.FavoriteAction.addLabel(favorite = false),
+        )
+        assertFalse(
+            dev.jdtech.jellyfin.betterfin.favorite.FavoriteAction.addLabel(favorite = true),
+        )
+    }
+
+    @Test
     fun userInitialsFollowNameRules() {
         assertEquals("AL", UserInitials.from("Alex Lee"))
         assertEquals("SU", UserInitials.from("SampleUser"))

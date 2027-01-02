@@ -294,7 +294,10 @@
         <androidx.media3.ui.DefaultTimeBar
             android:id="@+id/exo_progress"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="48dp"
+            android:minHeight="48dp"
+            android:clickable="true"
+            android:focusable="true"
             android:contentDescription="@string/player_controls_progress"
             app:played_color="?attr/colorPrimary" />
 

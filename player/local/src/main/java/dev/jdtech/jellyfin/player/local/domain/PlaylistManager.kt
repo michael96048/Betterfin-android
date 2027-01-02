@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.player.local.domain
 
 import androidx.core.net.toUri
 import androidx.media3.common.MimeTypes
+import dev.jdtech.jellyfin.betterfin.playback.ResumeStart
 import dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleSession
 import dev.jdtech.jellyfin.models.FindroidChapter
 import dev.jdtech.jellyfin.models.FindroidEpisode
@@ -44,7 +45,8 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
             items = episodes
             startItem = episodes.first()
             currentItemIndex = 0
-            val playerItem = episodes.first().toPlayerItem(mediaSourceIndex, 0L)
+            val shuffleStartMs = ShowShuffleSession.consumeResumeStartMs(episodes.first().id)
+            val playerItem = episodes.first().toPlayerItem(mediaSourceIndex, shuffleStartMs)
             playerItems.add(playerItem)
             return playerItem
         }
@@ -135,14 +137,13 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
 
         currentItemIndex = items.indexOfFirst { it.id == initialItem.id }
 
+        val savedTicks = refreshedPlaybackTicks(initialItem)
         val playbackPosition =
-            if (ShowShuffleSession.isActive()) {
-                0
-            } else if (!startFromBeginning) {
-                initialItem.playbackPositionTicks.div(10000)
-            } else {
-                0
-            }
+            ResumeStart.startPositionMs(
+                savedTicks = savedTicks,
+                startFromBeginning = startFromBeginning,
+                shuffleActive = ShowShuffleSession.forcesStartAtZero(),
+            )
         val playerItem = initialItem.toPlayerItem(mediaSourceIndex, playbackPosition)
         playerItems.add(playerItem)
 
@@ -163,7 +164,7 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
                         val item = items[itemIndex]
                         if (playerItems.firstOrNull { it.itemId == item.id } == null) {
                             try {
-                                item.toPlayerItem(null, 0L)
+                                item.toPlayerItem(null, resumePositionMs(item))
                             } catch (e: Exception) {
                                 Timber.e("Failed to retrieve previous player item: $e")
                                 null
@@ -197,7 +198,7 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
                         val item = items[itemIndex]
                         if (playerItems.firstOrNull { it.itemId == item.id } == null) {
                             try {
-                                item.toPlayerItem(null, 0L)
+                                item.toPlayerItem(null, resumePositionMs(item))
                             } catch (e: Exception) {
                                 Timber.e("Failed to retrieve next player item: $e")
                                 null
@@ -221,6 +222,25 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
         currentItemIndex = items.indexOfFirst { it.id == itemId }
     }
 
+    private suspend fun refreshedPlaybackTicks(item: FindroidItem): Long {
+        val fetched =
+            when (item) {
+                is FindroidEpisode ->
+                    runCatching { repository.getEpisode(item.id).playbackPositionTicks }.getOrNull()
+                is FindroidMovie ->
+                    runCatching { repository.getMovie(item.id).playbackPositionTicks }.getOrNull()
+                else -> null
+            }
+        return ResumeStart.resolvedTicks(fetched, item.playbackPositionTicks)
+    }
+
+    private suspend fun resumePositionMs(item: FindroidItem): Long {
+        return ResumeStart.nextQueueStartMs(
+            refreshedPlaybackTicks(item),
+            ShowShuffleSession.forcesStartAtZero(),
+        )
+    }
+
     private suspend fun FindroidItem.toPlayerItem(
         mediaSourceIndex: Int?,
         playbackPosition: Long,
@@ -233,6 +253,12 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
                 mediaSources.firstOrNull { it.type == FindroidSourceType.LOCAL } ?: mediaSources[0]
             } else {
                 mediaSources[mediaSourceIndex]
+            }
+        val resolved =
+            if (mediaSource.type == FindroidSourceType.LOCAL) {
+                null
+            } else {
+                repository.resolvePlaybackStream(id, mediaSource.id, playbackPosition)
             }
         val externalSubtitles =
             mediaSource.mediaStreams
@@ -274,9 +300,14 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
         return PlayerItem(
             name = name,
             itemId = id,
-            mediaSourceId = mediaSource.id,
-            mediaSourceUri = mediaSource.path,
+            mediaSourceId = resolved?.mediaSourceId ?: mediaSource.id,
+            mediaSourceUri = resolved?.url ?: mediaSource.path,
             playbackPosition = playbackPosition,
+            serverSideStart = resolved?.directPlay == false,
+            requestStartMs = resolved?.requestStartMs ?: 0L,
+            itemDurationMs = resolved?.durationMs ?: 0L,
+            playSessionId = resolved?.playSessionId.orEmpty(),
+            container = resolved?.container.orEmpty(),
             parentIndexNumber = if (this is FindroidEpisode) parentIndexNumber else null,
             indexNumber = if (this is FindroidEpisode) indexNumber else null,
             indexNumberEnd = if (this is FindroidEpisode) indexNumberEnd else null,

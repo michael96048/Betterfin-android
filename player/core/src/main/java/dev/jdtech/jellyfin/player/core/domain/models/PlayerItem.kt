@@ -17,4 +17,9 @@ data class PlayerItem(
     val externalSubtitles: List<ExternalSubtitle> = emptyList(),
     val chapters: List<PlayerChapter> = emptyList(),
     val trickplayInfo: TrickplayInfo? = null,
+    val serverSideStart: Boolean = false,
+    val requestStartMs: Long = 0L,
+    val itemDurationMs: Long = 0L,
+    val playSessionId: String = "",
+    val container: String = "",
 ) : Parcelable

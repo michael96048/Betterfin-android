@@ -20,11 +20,15 @@ object SetupDataModule {
         jellyfinApi: JellyfinApi,
         serverDatabase: ServerDatabaseDao,
         appPreferences: AppPreferences,
+        localStore: dev.jdtech.jellyfin.betterfin.prefs.BetterfinLocalStore,
+        searchIndexCoordinator: dev.jdtech.jellyfin.betterfin.search.SearchIndexCoordinator,
     ): SetupRepository {
         return SetupRepositoryImpl(
             jellyfinApi = jellyfinApi,
             database = serverDatabase,
             appPreferences = appPreferences,
+            localStore = localStore,
+            searchIndexCoordinator = searchIndexCoordinator,
         )
     }
 }

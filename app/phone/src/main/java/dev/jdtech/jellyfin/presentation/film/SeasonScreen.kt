@@ -96,6 +96,9 @@ fun SeasonScreen(
                             dev.jdtech.jellyfin.presentation.betterfin.startShufflePlayback(
                                 context,
                                 ids,
+                                dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleResume.seasonKey(
+                                    season.id,
+                                ),
                             )
                         }
                     }
@@ -217,6 +220,11 @@ private fun SeasonScreenLayout(state: SeasonState, onAction: (SeasonAction) -> U
                         onClick = { onAction(SeasonAction.NavigateToItem(episode)) },
                         onMarkPlayed = { onAction(SeasonAction.MarkEpisodePlayed(episode.id)) },
                         onMarkUnplayed = { onAction(SeasonAction.MarkEpisodeUnplayed(episode.id)) },
+                        onToggleFavorite = {
+                            onAction(
+                                SeasonAction.ToggleEpisodeFavorite(episode.id, episode.favorite),
+                            )
+                        },
                         modifier = Modifier.padding(start = paddingStart, end = paddingEnd),
                     )
                 }
@@ -234,6 +242,13 @@ private fun SeasonScreenLayout(state: SeasonState, onAction: (SeasonAction) -> U
                     item = season,
                     onMarkPlayed = { onAction(SeasonAction.MarkAsPlayed) },
                     onMarkUnplayed = { onAction(SeasonAction.UnmarkAsPlayed) },
+                    onToggleFavorite = {
+                        if (season.favorite) {
+                            onAction(SeasonAction.UnmarkAsFavorite)
+                        } else {
+                            onAction(SeasonAction.MarkAsFavorite)
+                        }
+                    },
                 )
             }
             Spacer(modifier = Modifier.width(4.dp))

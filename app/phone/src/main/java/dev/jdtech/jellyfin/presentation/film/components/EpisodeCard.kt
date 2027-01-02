@@ -38,6 +38,7 @@ fun EpisodeCard(
     modifier: Modifier = Modifier,
     onMarkPlayed: (() -> Unit)? = null,
     onMarkUnplayed: (() -> Unit)? = null,
+    onToggleFavorite: (() -> Unit)? = null,
 ) {
     val backgroundColor = MaterialTheme.colorScheme.background
 
@@ -70,6 +71,7 @@ fun EpisodeCard(
                     item = episode,
                     onMarkPlayed = onMarkPlayed,
                     onMarkUnplayed = onMarkUnplayed,
+                    onToggleFavorite = onToggleFavorite,
                     large = true,
                 )
             }

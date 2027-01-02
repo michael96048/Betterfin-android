@@ -73,24 +73,16 @@ fun HomeScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = LocalContext.current
+    val removeFailedMessage = stringResource(CoreR.string.remove_from_continue_watching_failed)
+    val markWatchedFailedMessage = stringResource(CoreR.string.mark_watched_failed)
 
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
             HomeEvent.RemoveFromContinueWatchingFailed -> {
-                Toast.makeText(
-                        context,
-                        context.getString(CoreR.string.remove_from_continue_watching_failed),
-                        Toast.LENGTH_LONG,
-                    )
-                    .show()
+                Toast.makeText(context, removeFailedMessage, Toast.LENGTH_LONG).show()
             }
             HomeEvent.MarkWatchedFailed -> {
-                Toast.makeText(
-                        context,
-                        context.getString(CoreR.string.mark_watched_failed),
-                        Toast.LENGTH_LONG,
-                    )
-                    .show()
+                Toast.makeText(context, markWatchedFailedMessage, Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -143,6 +135,45 @@ private fun HomeScreenLayout(state: HomeState, onAction: (HomeAction) -> Unit) {
         )
     var showServerSelectionBottomSheet by remember { mutableStateOf(false) }
     var pendingRemove by remember { mutableStateOf<Pair<FindroidItem, Boolean>?>(null) }
+    val loadStatus by
+        dev.jdtech.jellyfin.betterfin.status.LoadStatus.state.collectAsStateWithLifecycle()
+    var spinnerNowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    androidx.compose.runtime.LaunchedEffect(state.isLoading, loadStatus.busy) {
+        while (state.isLoading || loadStatus.busy) {
+            spinnerNowMs = System.currentTimeMillis()
+            kotlinx.coroutines.delay(500)
+        }
+        spinnerNowMs = System.currentTimeMillis()
+    }
+    val loadingActive = state.isLoading || loadStatus.busy
+    var loadingStartedMs by remember { mutableStateOf(0L) }
+    androidx.compose.runtime.LaunchedEffect(loadingActive) {
+        if (loadingActive && loadingStartedMs == 0L) {
+            loadingStartedMs = System.currentTimeMillis()
+        } else if (!loadingActive) {
+            loadingStartedMs = 0L
+        }
+    }
+    val spinnerVisible =
+        loadingActive &&
+            (loadingStartedMs == 0L ||
+                spinnerNowMs - loadingStartedMs <
+                    dev.jdtech.jellyfin.betterfin.status.LoadStatusState.SPINNER_CAP_MS)
+    var bannerVisible by remember { mutableStateOf(false) }
+    var showLoadStatus by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(loadStatus.libraryBannerGeneration) {
+        if (
+            loadStatus.libraryBannerGeneration >
+                dev.jdtech.jellyfin.betterfin.status.LoadStatus.shownLibraryBannerGeneration
+        ) {
+            dev.jdtech.jellyfin.betterfin.status.LoadStatus.markLibraryBannerShown(
+                loadStatus.libraryBannerGeneration,
+            )
+            bannerVisible = true
+            kotlinx.coroutines.delay(4_000)
+            bannerVisible = false
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
         PullToRefreshBox(isRefreshing = false, onRefresh = { onAction(HomeAction.OnRetryClick) }) {
@@ -186,6 +217,7 @@ private fun HomeScreenLayout(state: HomeState, onAction: (HomeAction) -> Unit) {
                             onAction = onAction,
                             onMarkPlayed = { onAction(HomeAction.OnMarkPlayed(it)) },
                             onMarkUnplayed = { onAction(HomeAction.OnMarkUnplayed(it)) },
+                            onToggleFavorite = { onAction(HomeAction.OnToggleFavorite(it)) },
                             modifier = Modifier.animateItem(),
                         )
                     }
@@ -202,6 +234,20 @@ private fun HomeScreenLayout(state: HomeState, onAction: (HomeAction) -> Unit) {
                             preferSeriesPoster = true,
                             onMarkPlayed = { onAction(HomeAction.OnMarkPlayed(it)) },
                             onMarkUnplayed = { onAction(HomeAction.OnMarkUnplayed(it)) },
+                            onToggleFavorite = { onAction(HomeAction.OnToggleFavorite(it)) },
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
+                }
+                state.watchLaterSection?.let { section ->
+                    item(key = section.id) {
+                        HomeSection(
+                            section = section.homeSection,
+                            itemsPadding = itemsPadding,
+                            onAction = onAction,
+                            onMarkPlayed = { onAction(HomeAction.OnMarkPlayed(it)) },
+                            onMarkUnplayed = { onAction(HomeAction.OnMarkUnplayed(it)) },
+                            onToggleFavorite = { onAction(HomeAction.OnToggleFavorite(it)) },
                             modifier = Modifier.animateItem(),
                         )
                     }
@@ -214,6 +260,7 @@ private fun HomeScreenLayout(state: HomeState, onAction: (HomeAction) -> Unit) {
                             onAction = onAction,
                             onMarkPlayed = { onAction(HomeAction.OnMarkPlayed(it)) },
                             onMarkUnplayed = { onAction(HomeAction.OnMarkUnplayed(it)) },
+                            onToggleFavorite = { onAction(HomeAction.OnToggleFavorite(it)) },
                             modifier = Modifier.animateItem(),
                         )
                     }
@@ -228,21 +275,61 @@ private fun HomeScreenLayout(state: HomeState, onAction: (HomeAction) -> Unit) {
                 }
             }
         }
+
+        androidx.compose.animation.AnimatedVisibility(
+            visible = bannerVisible,
+            modifier =
+                Modifier.align(androidx.compose.ui.Alignment.TopCenter)
+                    .padding(top = contentPaddingTop),
+        ) {
+            Surface(
+                modifier = Modifier.padding(horizontal = paddingStart).fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+            ) {
+                Text(
+                    text = "Setting up your library. This may take a minute the first time.",
+                    modifier = Modifier.padding(MaterialTheme.spacings.medium),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
     }
 
     HomeHeader(
         serverName = state.server?.name ?: "",
-        isLoading = state.isLoading,
+        serverCaption = state.serverCaption,
+        isLoading = spinnerVisible,
         isError = state.error != null,
         onServerClick = { showServerSelectionBottomSheet = true },
         onErrorClick = { onAction(HomeAction.OnRetryClick) },
         onRetryClick = { onAction(HomeAction.OnRetryClick) },
+        onLoadingClick = { showLoadStatus = true },
         onSearchClick = { onAction(HomeAction.OnSearchClick) },
         onUserClick = { onAction(HomeAction.OnSettingsClick) },
         modifier = Modifier.padding(start = paddingStart, top = paddingTop, end = paddingEnd),
         userName = state.userName,
         userId = state.userId,
     )
+
+    if (showLoadStatus) {
+        AlertDialog(
+            onDismissRequest = { showLoadStatus = false },
+            title = { Text("Loading") },
+            text = {
+                Text(
+                    dev.jdtech.jellyfin.betterfin.status.LoadStatusText.lines(
+                            loadStatus,
+                            System.currentTimeMillis(),
+                        )
+                        .joinToString("\n"),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showLoadStatus = false }) { Text("Close") }
+            },
+        )
+    }
 
     pendingRemove?.let { (item, nextUp) ->
         AlertDialog(

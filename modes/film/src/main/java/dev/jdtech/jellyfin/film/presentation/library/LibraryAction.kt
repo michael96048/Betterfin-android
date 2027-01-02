@@ -18,4 +18,6 @@ sealed interface LibraryAction {
     data class MarkPlayed(val item: FindroidItem) : LibraryAction
 
     data class MarkUnplayed(val item: FindroidItem) : LibraryAction
+
+    data class ToggleFavorite(val item: FindroidItem) : LibraryAction
 }

@@ -1,0 +1,6 @@
+Betterfin 0.9.18 for Android phones and tablets.
+
+Search shows on-device title matches immediately and no longer rebuilds the title cache on every query.
+Welcome, login, and Home artwork use the Betterfin chrome fin and a readable wordmark.
+Show-Shuffle restores the stopped episode and leaves a preloaded next episode unchanged.
+Next and previous episodes resume from the saved position.

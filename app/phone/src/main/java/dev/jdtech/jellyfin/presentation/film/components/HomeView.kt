@@ -76,6 +76,7 @@ fun HomeView(
                     onClick = { onAction(HomeAction.OnItemClick(item)) },
                     onMarkPlayed = { onAction(HomeAction.OnMarkPlayed(item)) },
                     onMarkUnplayed = { onAction(HomeAction.OnMarkUnplayed(item)) },
+                    onToggleFavorite = { onAction(HomeAction.OnToggleFavorite(item)) },
                 )
             }
         }

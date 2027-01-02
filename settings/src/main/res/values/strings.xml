@@ -54,7 +54,8 @@
     <string name="seek_back_increment">Seek back increment</string>
     <string name="seek_forward_increment">Seek forward increment</string>
     <string name="trickplay">Trickplay</string>
-    <string name="users">Users</string>
+    <string name="users">Switch user</string>
+    <string name="sign_out">Sign out</string>
     <string name="title_download">Downloads</string>
     <string name="about">About</string>
     <string name="home">Home</string>

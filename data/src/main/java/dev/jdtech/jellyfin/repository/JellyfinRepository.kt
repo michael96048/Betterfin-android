@@ -90,6 +90,13 @@ interface JellyfinRepository {
 
     suspend fun getStreamUrl(itemId: UUID, mediaSourceId: String): String
 
+    suspend fun resolvePlaybackStream(
+        itemId: UUID,
+        mediaSourceId: String,
+        startPositionMs: Long,
+        forceServerStream: Boolean = false,
+    ): dev.jdtech.jellyfin.betterfin.playback.ResolvedPlaybackStream
+
     suspend fun getDownloadUrl(
         itemId: UUID,
         mediaSourceId: String,
@@ -128,6 +135,8 @@ interface JellyfinRepository {
     fun getUserId(): UUID
 
     fun getAccessToken(): String?
+
+    suspend fun clearRejectedSession()
 
     suspend fun videoTranscodingAllowed(): Boolean
 }

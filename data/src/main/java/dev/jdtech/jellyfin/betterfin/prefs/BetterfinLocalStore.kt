@@ -6,6 +6,9 @@ import dev.jdtech.jellyfin.betterfin.home.HomeRowCatalog
 import dev.jdtech.jellyfin.betterfin.home.HomeRowPreference
 import dev.jdtech.jellyfin.betterfin.profile.ProfilePinHasher
 import dev.jdtech.jellyfin.betterfin.trial.DeviceHash
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 
 class BetterfinLocalStore(context: Context) {
     private val prefs: SharedPreferences =
@@ -34,6 +37,21 @@ class BetterfinLocalStore(context: Context) {
     }
 
     fun upgradeWatchIds(): Set<String> = prefs.getStringSet(KEY_UPGRADE_WATCH, emptySet()).orEmpty()
+
+    fun signedOut(): Boolean = prefs.getBoolean(KEY_SIGNED_OUT, false)
+
+    fun setSignedOut(signedOut: Boolean) {
+        prefs.edit().putBoolean(KEY_SIGNED_OUT, signedOut).apply()
+    }
+
+    fun observeSignedOut(): Flow<Boolean> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_SIGNED_OUT) trySend(signedOut())
+        }
+        trySend(signedOut())
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
 
     fun whoWatchingEnabled(): Boolean = prefs.getBoolean(KEY_WHO_WATCHING, true)
 
@@ -215,6 +233,7 @@ class BetterfinLocalStore(context: Context) {
         private const val KEY_LAST_CRASH = "last_crash"
         private const val KEY_PINNED_PLAYLISTS = "pinned_playlists"
         private const val KEY_PENDING_WATCHED = "pending_watched"
+        private const val KEY_SIGNED_OUT = "signed_out"
 
         private fun shuffleKey(episodeId: String) = "shuffle_${episodeId.lowercase()}"
 
