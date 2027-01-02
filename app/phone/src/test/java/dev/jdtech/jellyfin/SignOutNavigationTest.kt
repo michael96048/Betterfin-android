@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin
 
+import android.app.Application
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -16,31 +17,31 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-@Serializable private data object TestHomeRoute : NavKey
+@Serializable data object TestHomeRoute : NavKey
 
-@Serializable private data object TestUsersRoute : NavKey
+@Serializable data object TestUsersRoute : NavKey
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [35], application = Application::class)
 class SignOutNavigationTest {
     @get:Rule val composeRule = createComposeRule()
 
     @Test
-    fun signOutDoesNotReuseUsersRouteAcrossBothGraphs() {
+    fun separateSaveableStateLetsSignOutShowUsersRoute() {
+        val failure = switchFromSignedInUsers()
+        if (failure != null) throw failure
+    }
+
+    private fun switchFromSignedInUsers(): Throwable? {
         val signedIn = mutableStateOf(true)
-        var failure: Throwable? = null
-        try {
+        return try {
             composeRule.setContent {
-                val mainDecorators =
-                    listOf(
-                        rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
-                        rememberViewModelStoreNavEntryDecorator<NavKey>(),
-                    )
-                val setupDecorators =
-                    listOf(
-                        rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
-                        rememberViewModelStoreNavEntryDecorator<NavKey>(),
-                    )
+                val mainSaveable = rememberSaveableStateHolderNavEntryDecorator<NavKey>()
+                val mainViewModels = rememberViewModelStoreNavEntryDecorator<NavKey>()
+                val setupSaveable = rememberSaveableStateHolderNavEntryDecorator<NavKey>()
+                val setupViewModels = rememberViewModelStoreNavEntryDecorator<NavKey>()
+                val mainDecorators = listOf(mainSaveable, mainViewModels)
+                val setupDecorators = listOf(setupSaveable, setupViewModels)
                 val mainStack = rememberNavBackStack(TestHomeRoute)
                 val setupStack = rememberNavBackStack(TestUsersRoute)
                 if (mainStack.none { it == TestUsersRoute }) {
@@ -67,11 +68,9 @@ class SignOutNavigationTest {
             composeRule.waitForIdle()
             signedIn.value = false
             composeRule.waitForIdle()
+            null
         } catch (error: Throwable) {
-            failure = error
-        }
-        if (failure != null) {
-            throw failure
+            error
         }
     }
 }
