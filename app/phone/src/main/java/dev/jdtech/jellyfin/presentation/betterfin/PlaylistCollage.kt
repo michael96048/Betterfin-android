@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.presentation.betterfin
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -7,13 +8,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import dev.jdtech.jellyfin.core.R as CoreR
 
 @Composable
 fun PlaylistCollage(urls: List<String>, modifier: Modifier = Modifier) {
@@ -25,7 +30,13 @@ fun PlaylistCollage(urls: List<String>, modifier: Modifier = Modifier) {
                 .background(MaterialTheme.colorScheme.surfaceContainer),
     ) {
         when (posters.size) {
-            0 -> Unit
+            0 ->
+                Image(
+                    painter = painterResource(CoreR.drawable.ic_logo),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize().padding(12.dp).align(Alignment.Center),
+                )
             1 -> CollageImage(posters[0], Modifier.fillMaxSize())
             2 ->
                 Row(Modifier.fillMaxSize()) {

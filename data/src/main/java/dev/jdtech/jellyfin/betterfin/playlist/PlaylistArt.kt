@@ -38,6 +38,23 @@ object PlaylistArt {
         return ids
     }
 
+    /**
+     * Server playlist posters win. A show-shuffle playlist can be empty on the server and still
+     * have locally saved series, which then supply the tile posters.
+     */
+    fun artIdsOrLocalSeries(serverIds: List<String>, localSeriesIds: List<String>): List<String> {
+        if (serverIds.isNotEmpty()) return serverIds
+        val ids = mutableListOf<String>()
+        val seen = mutableSetOf<String>()
+        for (seriesId in localSeriesIds) {
+            if (seriesId.isBlank()) continue
+            if (!seen.add(seriesId.lowercase())) continue
+            ids += seriesId
+            if (ids.size >= POSTER_LIMIT) break
+        }
+        return ids
+    }
+
     fun posterUrl(baseUrl: String, itemId: String): String {
         if (baseUrl.isBlank() || itemId.isBlank()) return ""
         val root = baseUrl.trimEnd('/')

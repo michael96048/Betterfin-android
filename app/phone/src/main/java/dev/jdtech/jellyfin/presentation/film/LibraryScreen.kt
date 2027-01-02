@@ -67,6 +67,7 @@ fun LibraryScreen(
     libraryType: CollectionType,
     onItemClick: (item: FindroidItem) -> Unit,
     navigateBack: () -> Unit,
+    onSearchClick: () -> Unit = {},
     onShuffleShows: (List<UUID>) -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
     betterfinViewModel: dev.jdtech.jellyfin.presentation.betterfin.BetterfinViewModel =
@@ -90,6 +91,7 @@ fun LibraryScreen(
         libraryName = libraryName,
         libraryType = libraryType,
         state = state,
+        onSearchClick = onSearchClick,
         onAction = { action ->
             when (action) {
                 is LibraryAction.OnItemClick -> onItemClick(action.item)
@@ -122,6 +124,7 @@ private fun LibraryScreenLayout(
     libraryName: String,
     libraryType: CollectionType = CollectionType.Movies,
     state: LibraryState,
+    onSearchClick: () -> Unit = {},
     onAction: (LibraryAction) -> Unit,
 ) {
     val contentPadding = PaddingValues(all = MaterialTheme.spacings.default)
@@ -149,6 +152,17 @@ private fun LibraryScreenLayout(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onSearchClick) {
+                        Icon(
+                            painter = painterResource(CoreR.drawable.ic_search),
+                            contentDescription =
+                                dev.jdtech.jellyfin.betterfin.search.SearchScope.title(
+                                    dev.jdtech.jellyfin.betterfin.search.SearchScope.forLibrary(
+                                        libraryType,
+                                    ),
+                                ),
+                        )
+                    }
                     IconButton(onClick = { showSortByDialog = true }) {
                         Icon(
                             painter = painterResource(CoreR.drawable.ic_arrow_down_up),

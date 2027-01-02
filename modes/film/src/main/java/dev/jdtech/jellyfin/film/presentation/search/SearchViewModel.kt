@@ -55,8 +55,13 @@ constructor(
                 if (generation != searchGeneration) return@launch
 
                 searchIndexCoordinator.ensureLoaded()
+                val scopeKind = dev.jdtech.jellyfin.betterfin.search.SearchScope.kind.value
                 val local =
-                    withContext(Dispatchers.Default) { searchIndexRepository.localSearch(trimmed) }
+                    withContext(Dispatchers.Default) {
+                        searchIndexRepository.localSearch(trimmed).filter {
+                            dev.jdtech.jellyfin.betterfin.search.SearchScope.matches(it, scopeKind)
+                        }
+                    }
                 if (generation != searchGeneration) return@launch
                 _state.emit(SearchState(items = local, loading = true))
                 searchIndexCoordinator.syncInBackground()
@@ -64,18 +69,26 @@ constructor(
                 val server =
                     withTimeoutOrNull(SearchDebounce.SERVER_TIMEOUT_MS) {
                         try {
-                            betterfinLibraryService.searchMoviesAndShows(trimmed)
+                            betterfinLibraryService.searchMoviesAndShows(trimmed, scopeKind)
                         } catch (_: Exception) {
                             repository.getSearchItems(trimmed).filter {
-                                it is dev.jdtech.jellyfin.models.FindroidMovie ||
-                                    it is dev.jdtech.jellyfin.models.FindroidShow
+                                dev.jdtech.jellyfin.betterfin.search.SearchScope.matches(
+                                    it,
+                                    scopeKind,
+                                )
                             }
                         }
                     } ?: emptyList()
                 if (generation != searchGeneration) return@launch
                 _state.emit(
                     SearchState(
-                        items = SearchIndexMerge.mergeResults(local, server, trimmed),
+                        items =
+                            SearchIndexMerge.mergeResults(local, server, trimmed).filter {
+                                dev.jdtech.jellyfin.betterfin.search.SearchScope.matches(
+                                    it,
+                                    scopeKind,
+                                )
+                            },
                         loading = false,
                     ),
                 )
@@ -86,6 +99,12 @@ constructor(
                 }
             }
         }
+    }
+
+    fun onScopeChanged() {
+        val query = previousQuery ?: return
+        previousQuery = null
+        search(query)
     }
 
     fun onAction(action: SearchAction) {

@@ -268,6 +268,9 @@ private fun MainNavigation(
         mainEntries(
             navigator = navigator,
             onSearchClick = {
+                dev.jdtech.jellyfin.betterfin.search.SearchScope.set(
+                    dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind.ALL,
+                )
                 scope.launch { searchBarState.animateToExpanded() }
                 navigator.navigate(MediaRoute)
             },
@@ -284,6 +287,9 @@ private fun MainNavigation(
                     selected = topLevelRoute == item.route,
                     onClick = {
                         if (item.route == MediaRoute && topLevelRoute == MediaRoute) {
+                            dev.jdtech.jellyfin.betterfin.search.SearchScope.set(
+                                dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind.ALL,
+                            )
                             scope.launch { searchBarState.animateToExpanded() }
                         }
 
@@ -492,6 +498,15 @@ private fun EntryProviderScope<NavKey>.mainEntries(
             libraryType = key.libraryType,
             onItemClick = resumedAction { item -> navigateToItem(navigator, item) },
             navigateBack = dropUnlessResumed { navigator.goBack() },
+            onSearchClick =
+                dropUnlessResumed {
+                    dev.jdtech.jellyfin.betterfin.search.SearchScope.set(
+                        dev.jdtech.jellyfin.betterfin.search.SearchScope.forLibrary(
+                            key.libraryType,
+                        ),
+                    )
+                    onSearchClick()
+                },
         )
     }
     entry<CollectionRoute> { key ->

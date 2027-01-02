@@ -129,6 +129,97 @@ class BetterfinEngineTests {
     }
 
     @Test
+    fun searchScopeKeepsLibraryResultsToThatLibrary() {
+        val movie =
+            dev.jdtech.jellyfin.models.FindroidMovie(
+                id = java.util.UUID.fromString("11111111-1111-1111-1111-111111111111"),
+                name = "Sample",
+                originalTitle = null,
+                overview = "",
+                sources = emptyList(),
+                played = false,
+                favorite = false,
+                canPlay = true,
+                canDownload = false,
+                runtimeTicks = 0L,
+                playbackPositionTicks = 0L,
+                premiereDate = null,
+                people = emptyList(),
+                genres = emptyList(),
+                communityRating = null,
+                officialRating = null,
+                status = "",
+                productionYear = null,
+                endDate = null,
+                trailer = null,
+                images = dev.jdtech.jellyfin.models.FindroidImages(),
+                chapters = emptyList(),
+                trickplayInfo = null,
+            )
+        val show =
+            dev.jdtech.jellyfin.models.FindroidShow(
+                id = java.util.UUID.fromString("22222222-2222-2222-2222-222222222222"),
+                name = "Sample Show",
+                originalTitle = null,
+                overview = "",
+                sources = emptyList(),
+                seasons = emptyList(),
+                played = false,
+                favorite = false,
+                canPlay = true,
+                canDownload = false,
+                unplayedItemCount = null,
+                genres = emptyList(),
+                people = emptyList(),
+                runtimeTicks = 0L,
+                communityRating = null,
+                officialRating = null,
+                status = "",
+                productionYear = null,
+                endDate = null,
+                trailer = null,
+                images = dev.jdtech.jellyfin.models.FindroidImages(),
+            )
+        val scope = dev.jdtech.jellyfin.betterfin.search.SearchScope
+        assertEquals(
+            "Search TV Shows",
+            scope.title(dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind.SERIES),
+        )
+        assertEquals(
+            "Search Movies",
+            scope.title(dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind.MOVIE),
+        )
+        assertTrue(
+            scope.matches(show, dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind.SERIES),
+        )
+        assertFalse(
+            scope.matches(movie, dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind.SERIES),
+        )
+        assertTrue(
+            scope.matches(movie, dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind.MOVIE),
+        )
+        assertFalse(
+            scope.matches(show, dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind.MOVIE),
+        )
+        assertTrue(scope.matches(movie, dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind.ALL))
+        assertTrue(scope.matches(show, dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind.ALL))
+    }
+
+    @Test
+    fun emptyShowShufflePlaylistUsesLocalSeriesPosters() {
+        val art = dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt
+        assertEquals(
+            listOf("series-a", "series-b"),
+            art.artIdsOrLocalSeries(emptyList(), listOf("series-a", "series-a", "series-b")),
+        )
+        assertEquals(
+            listOf("movie-b"),
+            art.artIdsOrLocalSeries(listOf("movie-b"), listOf("series-a")),
+        )
+        assertTrue(art.artIdsOrLocalSeries(emptyList(), emptyList()).isEmpty())
+    }
+
+    @Test
     fun playlistArtUsesUniqueSeriesAndMoviePosters() {
         val ids =
             dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.uniqueArtIds(

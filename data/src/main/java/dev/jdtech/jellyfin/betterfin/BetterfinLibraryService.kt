@@ -64,7 +64,11 @@ constructor(
     private val localStore: BetterfinLocalStore,
     private val shuffleWatchStore: dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleWatchStore,
 ) {
-    suspend fun searchMoviesAndShows(query: String): List<FindroidItem> =
+    suspend fun searchMoviesAndShows(
+        query: String,
+        kind: dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind =
+            dev.jdtech.jellyfin.betterfin.search.SearchScope.kind.value,
+    ): List<FindroidItem> =
         withContext(Dispatchers.IO) {
             if (query.isBlank()) return@withContext emptyList()
             val collected = linkedMapOf<UUID, FindroidItem>()
@@ -74,7 +78,10 @@ constructor(
                         .getItems(
                             jellyfinApi.userId!!,
                             searchTerm = fallback,
-                            includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
+                            includeItemTypes =
+                                dev.jdtech.jellyfin.betterfin.search.SearchScope.includeItemTypes(
+                                    kind,
+                                ),
                             recursive = true,
                             limit = 50,
                         )
@@ -84,7 +91,7 @@ constructor(
                     .getOrDefault(emptyList())
                 for (dto in items) {
                     val item = dto.toFindroidItem(repository, database) ?: continue
-                    if (item is FindroidMovie || item is FindroidShow) {
+                    if (dev.jdtech.jellyfin.betterfin.search.SearchScope.matches(item, kind)) {
                         collected.putIfAbsent(item.id, item)
                     }
                 }
@@ -291,7 +298,7 @@ constructor(
             }
         }
             .getOrDefault(emptyList())
-        val ids =
+        val serverIds =
             dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.uniqueArtIds(
                 items.map { item ->
                     dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.PlaylistArtItem(
@@ -300,6 +307,11 @@ constructor(
                         seriesId = item.seriesId?.toString(),
                     )
                 },
+            )
+        val ids =
+            dev.jdtech.jellyfin.betterfin.playlist.PlaylistArt.artIdsOrLocalSeries(
+                serverIds,
+                if (serverIds.isEmpty()) getSeriesIds(playlistId) else emptyList(),
             )
         val baseUrl = repository.getBaseUrl()
         val urls =
@@ -365,6 +377,7 @@ constructor(
             ids += seriesId.toString()
         }
         localStore.setLocalShowPlaylistIds(playlistId.toString(), ids)
+        playlistArtCache.remove(playlistId.toString().lowercase())
         return writeShowPlaylistIds(playlistId.toString(), ids)
     }
 

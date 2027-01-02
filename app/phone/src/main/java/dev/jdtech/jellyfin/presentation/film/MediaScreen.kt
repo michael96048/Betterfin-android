@@ -55,12 +55,16 @@ fun MediaScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val searchState by searchViewModel.state.collectAsStateWithLifecycle()
+    val searchKind by
+        dev.jdtech.jellyfin.betterfin.search.SearchScope.kind.collectAsStateWithLifecycle()
 
     LaunchedEffect(true) { viewModel.loadData() }
+    LaunchedEffect(searchKind) { searchViewModel.onScopeChanged() }
 
     MediaScreenLayout(
         state = state,
         searchState = searchState,
+        searchPlaceholder = dev.jdtech.jellyfin.betterfin.search.SearchScope.title(searchKind),
         searchBarState = searchBarState,
         onAction = { action ->
             when (action) {
@@ -84,6 +88,7 @@ fun MediaScreen(
 private fun MediaScreenLayout(
     state: MediaState,
     searchState: SearchState,
+    searchPlaceholder: String,
     searchBarState: SearchBarState,
     onAction: (MediaAction) -> Unit,
     onSearchAction: (SearchAction) -> Unit,
@@ -126,6 +131,7 @@ private fun MediaScreenLayout(
             modifier = Modifier.fillMaxWidth(),
             paddingStart = paddingStart,
             paddingEnd = paddingEnd,
+            placeholder = searchPlaceholder,
         )
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = minColumnSize),
@@ -182,6 +188,7 @@ private fun MediaScreenLayoutPreview() {
             state =
                 MediaState(libraries = dummyCollections, error = Exception("Failed to load data")),
             searchState = SearchState(),
+            searchPlaceholder = "Search",
             searchBarState = rememberSearchBarState(),
             onAction = {},
             onSearchAction = {},

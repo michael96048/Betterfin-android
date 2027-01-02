@@ -59,6 +59,7 @@ fun FilmSearchBar(
     modifier: Modifier = Modifier,
     paddingStart: Dp = 0.dp,
     paddingEnd: Dp = 0.dp,
+    placeholder: String = stringResource(FilmR.string.search_placeholder),
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -111,7 +112,7 @@ fun FilmSearchBar(
             },
             placeholder = {
                 Text(
-                    text = stringResource(FilmR.string.search_placeholder),
+                    text = placeholder,
                     overflow = TextOverflow.Ellipsis,
                     maxLines = 1,
                 )
