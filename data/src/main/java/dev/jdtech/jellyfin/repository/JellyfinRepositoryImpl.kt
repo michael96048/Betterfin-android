@@ -456,7 +456,8 @@ class JellyfinRepositoryImpl(
                 postedPlaybackInfo(
                     itemId,
                     mediaSourceId,
-                    startTimeTicks = 0L,
+                    startTimeTicks =
+                        dev.jdtech.jellyfin.betterfin.playback.ResumeStart.msToTicks(savedMs),
                     enableDirectPlay = !forceServerStream,
                 )
             val initialSource =
@@ -470,8 +471,23 @@ class JellyfinRepositoryImpl(
                     positionMs = savedMs,
                     forceServerStream = forceServerStream,
                 )
+            val requestStartMs =
+                dev.jdtech.jellyfin.betterfin.playback.ResumeStart.requestStartMs(
+                    savedMs,
+                    directPlay = !serverStart,
+                )
             val info =
-                if (serverStart) {
+                if (serverStart && requestStartMs != savedMs) {
+                    postedPlaybackInfo(
+                        itemId,
+                        mediaSourceId,
+                        startTimeTicks =
+                            dev.jdtech.jellyfin.betterfin.playback.ResumeStart.msToTicks(
+                                requestStartMs,
+                            ),
+                        enableDirectPlay = false,
+                    )
+                } else if (serverStart) {
                     postedPlaybackInfo(
                         itemId,
                         mediaSourceId,
@@ -520,7 +536,7 @@ class JellyfinRepositoryImpl(
             dev.jdtech.jellyfin.betterfin.playback.ResolvedPlaybackStream(
                 url = url,
                 directPlay = directPlay,
-                requestStartMs = 0L,
+                requestStartMs = if (directPlay) savedMs else requestStartMs,
                 playSessionId = playSessionId,
                 durationMs = durationMs,
                 container = source?.container ?: container,

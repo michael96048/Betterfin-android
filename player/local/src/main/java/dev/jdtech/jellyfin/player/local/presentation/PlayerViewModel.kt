@@ -248,7 +248,12 @@ constructor(
             playbackTarget.beginItem(resumeMs)
             syncTargetState()
             relativeTimeline = false
-            val playerStart = playerSeekTarget(startItemModel, resumeMs)
+            val directPlay = startItemModel?.serverSideStart != true
+            val playerStart =
+                dev.jdtech.jellyfin.betterfin.playback.ResumeStart.mediaStartMs(
+                    resumeMs,
+                    directPlay,
+                )
             engine.setMediaItems(mediaItems, 0, playerStart)
             engine.prepare()
             engine.play()
@@ -377,7 +382,14 @@ constructor(
 
     private fun reportablePositionMs(currentMs: Long): Long? {
         noteResumeProgress()
-        return if (playbackTarget.shouldHoldReport(currentMs)) null else currentMs
+        if (currentMs <= 0L && playbackTarget.desiredMs > 1_000L && !playbackTarget.settled) {
+            return null
+        }
+        return dev.jdtech.jellyfin.betterfin.playback.ResumeStart.reportedPositionMs(
+            currentMs,
+            playbackTarget.desiredMs,
+            playbackTarget.settled,
+        )
     }
 
     private fun syncTargetState() {
@@ -418,13 +430,48 @@ constructor(
         val currentItem = currentPlayerItem() ?: return
         val seekTarget = playerSeekTarget(currentItem, playbackTarget.desiredMs)
         val landedMs = absolutePositionMs()
-        playbackTarget.markResumeCorrectionApplied()
         if (
-            dev.jdtech.jellyfin.betterfin.playback.ResumeStart.shouldSeekToSaved(
-                landedMs,
-                playbackTarget.desiredMs,
+            currentItem.serverSideStart &&
+                !engine.isCurrentMediaItemSeekable &&
+                playbackTarget.desiredMs > 0L
+        ) {
+            return
+        }
+        if (
+            dev.jdtech.jellyfin.betterfin.playback.ResumeStart.shouldRemuxDirectPlay(
+                directPlay = !currentItem.serverSideStart,
+                container = currentItem.container,
+                seekableKnown = true,
+                seekable = engine.isCurrentMediaItemSeekable,
+                positionMs = playbackTarget.desiredMs,
             )
         ) {
+            playbackTarget.markResumeCorrectionApplied()
+            restartStreamAt(
+                playbackTarget.desiredMs,
+                forceServerStream = true,
+                playWhenReady = engine.playWhenReady,
+            )
+            return
+        }
+        playbackTarget.markResumeCorrectionApplied()
+        if (
+            engine.isCurrentMediaItemSeekable &&
+                dev.jdtech.jellyfin.betterfin.playback.ResumeStart.shouldSeekToSaved(
+                    landedMs,
+                    playbackTarget.desiredMs,
+                )
+        ) {
+            engine.seekTo(seekTarget)
+        } else if (
+            currentItem.serverSideStart &&
+                dev.jdtech.jellyfin.betterfin.playback.ResumeStart.shouldCorrectEarlySeek(
+                    landedMs,
+                    playbackTarget.desiredMs,
+                    earlySeekCorrected,
+                )
+        ) {
+            earlySeekCorrected = true
             engine.seekTo(seekTarget)
         }
         noteResumeProgress()
@@ -467,8 +514,12 @@ constructor(
         val generation = playbackTarget.userSeek(target)
         syncTargetState()
         updateItemDesiredPosition(target)
-        if (item?.serverSideStart == true) {
-            restartStreamAt(target, forceServerStream = false, playWhenReady = wasPlaying)
+        if (!engine.isCurrentMediaItemSeekable) {
+            restartStreamAt(
+                target,
+                forceServerStream = item?.serverSideStart == true,
+                playWhenReady = wasPlaying,
+            )
         } else {
             engine.seekTo(playerSeekTarget(item, target))
             engine.playWhenReady = wasPlaying
@@ -542,10 +593,14 @@ constructor(
                 val generation = playbackTarget.generation
                 syncTargetState()
                 val mediaItem = updated.toMediaItem()
-                val startMs = playerSeekTarget(updated, updated.playbackPosition)
+                val startMs =
+                    dev.jdtech.jellyfin.betterfin.playback.ResumeStart.mediaStartMs(
+                        updated.playbackPosition,
+                        directPlay = !updated.serverSideStart,
+                    )
                 engine.replaceMediaItem(engine.currentMediaItemIndex, mediaItem)
                 engine.prepare()
-                engine.seekTo(startMs)
+                if (startMs > 0L) engine.seekTo(startMs)
                 engine.playWhenReady = playWhenReady
                 scheduleSeekWatch(generation, updated.playbackPosition, playWhenReady)
             } catch (e: Exception) {
@@ -613,8 +668,10 @@ constructor(
         val resumeMs = transitionItem?.playbackPosition ?: 0L
         val generation = playbackTarget.beginItem(resumeMs)
         syncTargetState()
-        if (resumeMs > 0L) {
-            engine.seekTo(playerSeekTarget(transitionItem, resumeMs))
+        if (resumeMs > 0L && transitionItem?.serverSideStart != true) {
+            engine.seekTo(resumeMs)
+            scheduleSeekWatch(generation, resumeMs, engine.playWhenReady)
+        } else if (resumeMs > 0L) {
             scheduleSeekWatch(generation, resumeMs, engine.playWhenReady)
         }
         viewModelScope.launch {

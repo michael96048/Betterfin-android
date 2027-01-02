@@ -125,6 +125,36 @@ class ResumeAndShuffleTests {
     }
 
     @Test
+    fun fireTvStartRequestsRemuxTenSecondsEarlyAndLoadsServerStreamsAtZero() {
+        assertEquals(600_000L, ResumeStart.requestStartMs(600_000L, directPlay = true))
+        assertEquals(590_000L, ResumeStart.requestStartMs(600_000L, directPlay = false))
+        assertEquals(600_000L, ResumeStart.mediaStartMs(600_000L, directPlay = true))
+        assertEquals(0L, ResumeStart.mediaStartMs(600_000L, directPlay = false))
+        assertTrue(
+            ResumeStart.shouldRemuxDirectPlay(
+                directPlay = true,
+                container = "mkv",
+                seekableKnown = true,
+                seekable = false,
+                positionMs = 300_000L,
+            ),
+        )
+        assertFalse(
+            ResumeStart.shouldRemuxDirectPlay(
+                directPlay = true,
+                container = "mkv",
+                seekableKnown = true,
+                seekable = true,
+                positionMs = 300_000L,
+            ),
+        )
+        assertEquals(200_000L, ResumeStart.reportedPositionMs(0L, 200_000L, settled = false))
+        assertEquals(200_000L, ResumeStart.reportedPositionMs(200_000L, 200_000L, settled = true))
+        assertTrue(ResumeStart.shouldCorrectEarlySeek(10_000L, 14_000L, alreadyCorrected = false))
+        assertFalse(ResumeStart.shouldCorrectEarlySeek(10_000L, 14_000L, alreadyCorrected = true))
+    }
+
+    @Test
     fun relativeRemuxTimelineSeeksByTheEarlyOffset() {
         assertTrue(ResumeStart.timelineRelativeToRequest(false, 610_000L, 1_200_000L, 590_000L))
         assertEquals(10_000L, ResumeStart.playerSeekTargetMs(600_000L, 590_000L, true))

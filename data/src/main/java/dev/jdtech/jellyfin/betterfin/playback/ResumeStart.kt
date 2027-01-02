@@ -38,6 +38,26 @@ object ResumeStart {
         return !supportsDirectPlay
     }
 
+    fun shouldRemuxDirectPlay(
+        directPlay: Boolean,
+        container: String?,
+        seekableKnown: Boolean,
+        seekable: Boolean,
+        positionMs: Long,
+    ): Boolean {
+        if (!directPlay || positionMs <= 0L) return false
+        return seekableKnown && !seekable
+    }
+
+    fun mediaStartMs(savedPositionMs: Long, directPlay: Boolean): Long {
+        return if (directPlay) savedPositionMs.coerceAtLeast(0L) else 0L
+    }
+
+    fun reportedPositionMs(currentMs: Long, pendingMs: Long, settled: Boolean): Long {
+        if (!settled && pendingMs > 0L) return pendingMs
+        return currentMs.coerceAtLeast(0L)
+    }
+
     fun shouldFallbackToServerStream(
         directPlay: Boolean,
         seekFailed: Boolean,
