@@ -214,6 +214,13 @@ constructor(
         if (server != null) {
             _state.update { it.copy(server = server) }
         }
+        val publicName = runCatching { repository.getPublicSystemInfo().serverName }.getOrNull()
+        val caption =
+            dev.jdtech.jellyfin.betterfin.server.ServerDisplayName.choose(
+                publicName,
+                server?.name,
+            )
+        _state.update { it.copy(serverCaption = caption) }
         val user = database.getServerCurrentUser(serverId)
         if (user != null) {
             _state.update { it.copy(userName = user.name, userId = user.id) }

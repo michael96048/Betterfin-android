@@ -6,6 +6,7 @@ import java.util.UUID
 
 data class HomeState(
     val server: Server? = null,
+    val serverCaption: String = "",
     val userName: String = "",
     val userId: UUID? = null,
     val suggestionsSection: HomeItem.Suggestions? = null,

@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -22,14 +23,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.presentation.components.UserAvatar
 import dev.jdtech.jellyfin.presentation.components.rememberUserPrimaryImageUrl
@@ -41,6 +52,7 @@ import java.util.UUID
 @Composable
 fun HomeHeader(
     serverName: String,
+    serverCaption: String = "",
     isLoading: Boolean,
     isError: Boolean,
     onServerClick: () -> Unit,
@@ -65,23 +77,54 @@ fun HomeHeader(
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = MaterialTheme.spacings.medium),
-                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small),
-                verticalAlignment = Alignment.CenterVertically,
+            var rowSize by remember { mutableStateOf(IntSize.Zero) }
+            val density = LocalDensity.current
+            Box(
+                modifier =
+                    Modifier.fillMaxHeight()
+                        .padding(horizontal = MaterialTheme.spacings.medium)
+                        .then(
+                            if (rowSize.width > 0) {
+                                Modifier.width(with(density) { rowSize.width.toDp() })
+                            } else {
+                                Modifier
+                            },
+                        ),
             ) {
-                androidx.compose.foundation.Image(
-                    painter = painterResource(CoreR.drawable.ic_logo),
-                    contentDescription = null,
-                    modifier = Modifier.height(28.dp).aspectRatio(256f / 101f),
-                )
-                Text(
-                    text = serverName,
-                    overflow = TextOverflow.Ellipsis,
-                    maxLines = 1,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.animateContentSize(),
-                )
+                Row(
+                    modifier = Modifier.align(Alignment.Center).onSizeChanged { rowSize = it },
+                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.foundation.Image(
+                        painter = painterResource(CoreR.drawable.ic_logo),
+                        contentDescription = null,
+                        modifier = Modifier.height(28.dp).aspectRatio(256f / 101f),
+                    )
+                    Text(
+                        text = serverName,
+                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 1,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.animateContentSize(),
+                    )
+                }
+                val freeAbovePx =
+                    if (rowSize.height > 0) {
+                        ((with(density) { 56.dp.roundToPx() } - rowSize.height) / 2).coerceAtLeast(
+                            0,
+                        )
+                    } else {
+                        0
+                    }
+                if (serverCaption.isNotBlank() && freeAbovePx > 0) {
+                    val freeAbove = with(density) { freeAbovePx.toDp() }
+                    PillCaption(
+                        text = serverCaption,
+                        modifier =
+                            Modifier.align(Alignment.TopCenter).fillMaxWidth().height(freeAbove),
+                    )
+                }
             }
         }
 
@@ -171,6 +214,44 @@ fun HomeHeader(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PillCaption(text: String, modifier: Modifier = Modifier) {
+    val measurer = rememberTextMeasurer()
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
+        val maxWidth = constraints.maxWidth
+        val maxHeight = constraints.maxHeight
+        val maxSize = with(LocalDensity.current) { maxHeight.toSp() }.value.coerceAtLeast(8f)
+        var fontSize = maxSize
+        val minSize = 8f
+        while (fontSize > minSize) {
+            val measured =
+                measurer.measure(
+                    text = text,
+                    style =
+                        MaterialTheme.typography.labelSmall.copy(
+                            fontSize = fontSize.sp,
+                            color = color,
+                        ),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            if (measured.size.width <= maxWidth && measured.size.height <= maxHeight) break
+            fontSize -= 0.5f
+        }
+        Text(
+            text = text,
+            modifier = Modifier.fillMaxWidth(),
+            color = color,
+            fontSize = fontSize.coerceAtLeast(minSize).sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            softWrap = false,
+        )
     }
 }
 

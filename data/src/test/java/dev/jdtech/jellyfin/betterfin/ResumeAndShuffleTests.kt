@@ -5,6 +5,7 @@ import dev.jdtech.jellyfin.betterfin.playback.PlaybackTarget
 import dev.jdtech.jellyfin.betterfin.playback.PlayerControlTouch
 import dev.jdtech.jellyfin.betterfin.playback.ResumeStart
 import dev.jdtech.jellyfin.betterfin.playback.StreamStart
+import dev.jdtech.jellyfin.betterfin.server.ServerDisplayName
 import dev.jdtech.jellyfin.betterfin.session.LaunchSession
 import dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleResume
 import dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleSession
@@ -319,5 +320,13 @@ class ResumeAndShuffleTests {
         assertTrue(LaunchSession.shouldShowUserPicker(null, "token"))
         assertTrue(LaunchSession.shouldShowUserPicker("user", null))
         assertTrue(LaunchSession.shouldShowUserPicker("user", ""))
+    }
+
+    @Test
+    fun serverCaptionUsesReportedNameAndHidesAddresses() {
+        assertEquals("Living Room", ServerDisplayName.choose("Living Room", "Saved"))
+        assertEquals("Saved", ServerDisplayName.choose(" ", "Saved"))
+        assertEquals("", ServerDisplayName.choose("https://media.example", "https://media.example"))
+        assertEquals("Saved", ServerDisplayName.choose("media.example", "Saved"))
     }
 }
