@@ -3,6 +3,8 @@ package dev.jdtech.jellyfin
 import android.app.Application
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -22,6 +24,7 @@ import dev.jdtech.jellyfin.presentation.film.LibraryScreenLayout
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,29 +48,39 @@ class LibrarySearchNavigationTest {
 
     private fun openScopedSearch(libraryType: CollectionType, expectedTitle: String) {
         SearchScope.set(SearchScope.Kind.ALL)
+        lateinit var navigationState: NavigationState
         composeRule.setContent {
-            FindroidTheme { LibrarySearchHost(libraryType) }
+            FindroidTheme {
+                navigationState = LibrarySearchHost(libraryType)
+            }
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("library-search").performClick()
         composeRule.waitForIdle()
+        assertTrue(navigationState.currentBackStack().last() is SearchRoute)
         composeRule.onNodeWithTag("scoped-search").assertExists()
+        composeRule.onNodeWithTag("library-search").assertDoesNotExist()
         assertEquals(expectedTitle, SearchScope.title())
+
+        composeRule.runOnIdle { navigationState.currentBackStack().removeLastOrNull() }
+        composeRule.waitForIdle()
+        assertTrue(navigationState.currentBackStack().last() is LibraryRoute)
+        composeRule.onNodeWithTag("library-search").assertExists()
     }
 }
 
 @Composable
-private fun LibrarySearchHost(libraryType: CollectionType) {
+private fun LibrarySearchHost(libraryType: CollectionType): NavigationState {
     val navigationState =
         rememberNavigationState(
             startRoute = HomeRoute,
             topLevelRoutes = setOf(HomeRoute, MediaRoute),
         )
     val navigator = Navigator(navigationState)
-    val openedLibrary =
-        androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val openedLibrary = remember { mutableStateOf(false) }
     if (!openedLibrary.value) {
         openedLibrary.value = true
+        navigator.navigate(MediaRoute)
         navigator.navigate(
             LibraryRoute(
                 libraryId = "11111111-1111-1111-1111-111111111111",
@@ -77,31 +90,34 @@ private fun LibrarySearchHost(libraryType: CollectionType) {
         )
     }
     val items = flowOf(PagingData.from(emptyList<FindroidItem>()))
+    val entryDecorators =
+        listOf(
+            rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
+            rememberViewModelStoreNavEntryDecorator<NavKey>(),
+        )
+    val provider = entryProvider {
+        entry<HomeRoute> { Text("Home") }
+        entry<MediaRoute> { Text("Media") }
+        entry<LibraryRoute> { route ->
+            LibraryScreenLayout(
+                libraryName = route.libraryName,
+                libraryType = route.libraryType,
+                state = LibraryState(items = items),
+                onSearchClick = {
+                    val kind = SearchScope.forLibrary(route.libraryType)
+                    SearchScope.set(kind)
+                    navigator.navigate(SearchRoute(kind.name))
+                },
+                onAction = {},
+            )
+        }
+        entry<SearchRoute> {
+            Text(SearchScope.title(), modifier = Modifier.testTag("scoped-search"))
+        }
+    }
     NavDisplay(
-        backStack = navigationState.currentBackStack(),
-        entryDecorators =
-            listOf(
-                rememberSaveableStateHolderNavEntryDecorator(),
-                rememberViewModelStoreNavEntryDecorator<NavKey>(),
-            ),
-        entryProvider =
-            entryProvider {
-                entry<HomeRoute> { Text("Home") }
-                entry<LibraryRoute> { route ->
-                    LibraryScreenLayout(
-                        libraryName = route.libraryName,
-                        libraryType = route.libraryType,
-                        state = LibraryState(items = items),
-                        onSearchClick = {
-                            SearchScope.set(SearchScope.forLibrary(route.libraryType))
-                            navigator.navigate(MediaRoute)
-                        },
-                        onAction = {},
-                    )
-                }
-                entry<MediaRoute> {
-                    Text(SearchScope.title(), modifier = Modifier.testTag("scoped-search"))
-                }
-            },
+        entries = navigationState.toDecoratedEntries(entryDecorators, provider),
+        onBack = { navigator.goBack() },
     )
+    return navigationState
 }

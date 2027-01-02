@@ -1,0 +1,3 @@
+Betterfin 0.9.32 for Android phones and tablets.
+
+Search in a TV Shows or Movies library opens on top of that library. Back returns to the library.

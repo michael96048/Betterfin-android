@@ -483,6 +483,12 @@ private fun EntryProviderScope<NavKey>.mainEntries(
             searchBarState = searchBarState,
         )
     }
+    entry<SearchRoute> {
+        dev.jdtech.jellyfin.presentation.film.LibrarySearchScreen(
+            onItemClick = resumedAction { item -> navigateToItem(navigator, item) },
+            onBackClick = dropUnlessResumed { navigator.goBack() },
+        )
+    }
     entry<DownloadsRoute> {
         DownloadsScreen(
             onItemClick =
@@ -503,12 +509,10 @@ private fun EntryProviderScope<NavKey>.mainEntries(
             navigateBack = dropUnlessResumed { navigator.goBack() },
             onSearchClick =
                 dropUnlessResumed {
-                    dev.jdtech.jellyfin.betterfin.search.SearchScope.set(
-                        dev.jdtech.jellyfin.betterfin.search.SearchScope.forLibrary(
-                            key.libraryType,
-                        ),
-                    )
-                    onSearchClick()
+                    val kind =
+                        dev.jdtech.jellyfin.betterfin.search.SearchScope.forLibrary(key.libraryType)
+                    dev.jdtech.jellyfin.betterfin.search.SearchScope.set(kind)
+                    navigator.navigate(SearchRoute(kind.name))
                 },
         )
     }

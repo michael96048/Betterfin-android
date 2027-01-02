@@ -60,6 +60,7 @@ fun FilmSearchBar(
     paddingStart: Dp = 0.dp,
     paddingEnd: Dp = 0.dp,
     placeholder: String = stringResource(FilmR.string.search_placeholder),
+    onExpandedBack: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -122,7 +123,13 @@ fun FilmSearchBar(
                     ->
                     if (targetExpanded) {
                         IconButton(
-                            onClick = { scope.launch { searchBarState.animateToCollapsed() } },
+                            onClick = {
+                                if (onExpandedBack != null) {
+                                    onExpandedBack()
+                                } else {
+                                    scope.launch { searchBarState.animateToCollapsed() }
+                                }
+                            },
                         ) {
                             Icon(
                                 painter = painterResource(CoreR.drawable.ic_arrow_left),
