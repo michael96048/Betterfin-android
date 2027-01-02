@@ -54,6 +54,62 @@ class HomeHeaderLayoutTest {
     @get:Rule val composeRule = createComposeRule()
 
     @Test
+    fun serverPillWidthStaysFixedWithJinksCaption() {
+        var loading by mutableStateOf(true)
+        composeRule.setContent {
+            FindroidTheme {
+                CompositionLocalProvider(LocalOfflineMode provides false) {
+                    HomeHeader(
+                        serverName = "Betterfin Test Server",
+                        serverCaption = "Jinks",
+                        isLoading = loading,
+                        isError = false,
+                        onServerClick = {},
+                        onErrorClick = {},
+                        onRetryClick = {},
+                        onSearchClick = {},
+                        onUserClick = {},
+                        userName = "Tester",
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val loadingPill = composeRule.onNodeWithTag("server-pill").getUnclippedBoundsInRoot()
+        val loadingRow =
+            composeRule
+                .onNodeWithTag("server-pill-row", useUnmergedTree = true)
+                .getUnclippedBoundsInRoot()
+        val loadingCaption =
+            composeRule
+                .onNodeWithTag("server-caption", useUnmergedTree = true)
+                .getUnclippedBoundsInRoot()
+        val loadingSlot =
+            composeRule
+                .onNodeWithTag("loading-slot", useUnmergedTree = true)
+                .getUnclippedBoundsInRoot()
+        composeRule.runOnIdle { loading = false }
+        composeRule.waitForIdle()
+        val settledPill = composeRule.onNodeWithTag("server-pill").getUnclippedBoundsInRoot()
+        val settledRow =
+            composeRule
+                .onNodeWithTag("server-pill-row", useUnmergedTree = true)
+                .getUnclippedBoundsInRoot()
+        val settledCaption =
+            composeRule
+                .onNodeWithTag("server-caption", useUnmergedTree = true)
+                .getUnclippedBoundsInRoot()
+        val settledSlot =
+            composeRule
+                .onNodeWithTag("loading-slot", useUnmergedTree = true)
+                .getUnclippedBoundsInRoot()
+        assertEquals(loadingPill.width.value, settledPill.width.value, 0.5f)
+        assertEquals(loadingRow.width.value, settledRow.width.value, 0.5f)
+        assertEquals(loadingSlot.width.value, settledSlot.width.value, 0.5f)
+        assertEquals(56f, settledSlot.width.value, 0.5f)
+    }
+
+    @Test
     fun serverPillMatches0923InLoadingAndSettledStates() {
         var loading by mutableStateOf(true)
         var caption by mutableStateOf("")

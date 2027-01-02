@@ -1,0 +1,3 @@
+Betterfin 0.9.31 for Android phones and tablets.
+
+The Home server button keeps the same width while loading and after loading finishes. Search in a TV Shows library opens series search, and search in a Movies library opens movie search.

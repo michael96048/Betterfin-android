@@ -268,9 +268,6 @@ private fun MainNavigation(
         mainEntries(
             navigator = navigator,
             onSearchClick = {
-                dev.jdtech.jellyfin.betterfin.search.SearchScope.set(
-                    dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind.ALL,
-                )
                 scope.launch { searchBarState.animateToExpanded() }
                 navigator.navigate(MediaRoute)
             },
@@ -464,7 +461,13 @@ private fun EntryProviderScope<NavKey>.mainEntries(
                         ),
                     )
                 },
-            onSearchClick = dropUnlessResumed { onSearchClick() },
+            onSearchClick =
+                dropUnlessResumed {
+                    dev.jdtech.jellyfin.betterfin.search.SearchScope.set(
+                        dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind.ALL,
+                    )
+                    onSearchClick()
+                },
             onSettingsClick =
                 dropUnlessResumed {
                     navigator.navigate(SettingsRoute(indexes = listOf(CoreR.string.title_settings)))

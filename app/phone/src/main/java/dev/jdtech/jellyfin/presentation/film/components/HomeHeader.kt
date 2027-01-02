@@ -140,29 +140,33 @@ fun HomeHeader(
                 }
             }
 
-            AnimatedVisibility(visible = isLoading || isError, enter = fadeIn(), exit = fadeOut()) {
-                Surface(
-                    onClick = if (isLoading) onLoadingClick else onRetryClick,
-                    modifier =
-                        Modifier.fillMaxHeight().aspectRatio(1f).semantics {
-                            contentDescription = "Loading status"
-                        },
-                    enabled = true,
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    Box {
-                        when {
-                            isError && !isLoading -> {
-                                Icon(
-                                    painter = painterResource(CoreR.drawable.ic_rotate_ccw),
-                                    contentDescription = null,
-                                    modifier = Modifier.align(Alignment.Center),
-                                )
-                            }
-                            isLoading -> {
-                                Box(modifier = Modifier.size(32.dp).align(Alignment.Center)) {
-                                    CircularProgressIndicator()
+            // Keep this slot the same size while loading and after it settles, so the server pill
+            // does not grow when the spinner leaves the row.
+            Box(modifier = Modifier.size(56.dp).testTag("loading-slot")) {
+                if (isLoading || isError) {
+                    Surface(
+                        onClick = if (isLoading) onLoadingClick else onRetryClick,
+                        modifier =
+                            Modifier.fillMaxHeight().aspectRatio(1f).semantics {
+                                contentDescription = "Loading status"
+                            },
+                        enabled = true,
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ) {
+                        Box {
+                            when {
+                                isError && !isLoading -> {
+                                    Icon(
+                                        painter = painterResource(CoreR.drawable.ic_rotate_ccw),
+                                        contentDescription = null,
+                                        modifier = Modifier.align(Alignment.Center),
+                                    )
+                                }
+                                isLoading -> {
+                                    Box(modifier = Modifier.size(32.dp).align(Alignment.Center)) {
+                                        CircularProgressIndicator()
+                                    }
                                 }
                             }
                         }
