@@ -43,5 +43,7 @@ interface SetupRepository {
 
     suspend fun setCurrentUser(userId: UUID)
 
+    suspend fun clearCurrentUser()
+
     suspend fun setCurrentAddress(addressId: UUID)
 }

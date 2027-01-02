@@ -55,6 +55,7 @@ constructor(private val appPreferences: AppPreferences, private val database: Se
     private fun check() {
         viewModelScope.launch {
             _state.emit(MainState(isLoading = true))
+            restoreLastUser()
 
             val setupFlags =
                 appPreferences.observe(appPreferences.currentServer).flatMapLatest { serverId ->
@@ -70,12 +71,17 @@ constructor(private val appPreferences: AppPreferences, private val database: Se
                         combine(
                             database.observeServersCount(),
                             database.observeServer(serverId),
-                            database.observeServerCurrentUserId(serverId),
-                        ) { serverCount, server, currentUserId ->
+                            database.observeServerCurrentUser(serverId),
+                        ) { serverCount, server, currentUser ->
                             SetupFlags(
                                 hasServers = serverCount > 0,
                                 hasCurrentServer = server != null,
-                                hasCurrentUser = currentUserId != null,
+                                hasCurrentUser =
+                                    dev.jdtech.jellyfin.betterfin.session.LaunchSession
+                                        .savedSessionValid(
+                                            currentUser?.id?.toString(),
+                                            currentUser?.accessToken,
+                                        ),
                             )
                         }
                     }
@@ -96,6 +102,31 @@ constructor(private val appPreferences: AppPreferences, private val database: Se
                     )
                 }
                 .collect { mainState -> _state.emit(mainState) }
+        }
+    }
+
+    private suspend fun restoreLastUser() {
+        val serverId = appPreferences.getValue(appPreferences.currentServer) ?: return
+        val current = database.getServerCurrentUser(serverId)
+        if (
+            dev.jdtech.jellyfin.betterfin.session.LaunchSession.savedSessionValid(
+                current?.id?.toString(),
+                current?.accessToken,
+            )
+        ) {
+            return
+        }
+        val saved =
+            database.getUsers(serverId).filter {
+                dev.jdtech.jellyfin.betterfin.session.LaunchSession.savedSessionValid(
+                    it.id.toString(),
+                    it.accessToken,
+                )
+            }
+        if (saved.size == 1) {
+            database.updateServerCurrentUser(serverId, saved.first().id)
+        } else if (current != null) {
+            database.clearServerCurrentUser(serverId)
         }
     }
 

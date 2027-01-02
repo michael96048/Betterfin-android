@@ -349,6 +349,13 @@ private fun MovieScreenLayout(
                     item = movie,
                     onMarkPlayed = { onAction(MovieAction.MarkAsPlayed) },
                     onMarkUnplayed = { onAction(MovieAction.UnmarkAsPlayed) },
+                    onToggleFavorite = {
+                        if (movie.favorite) {
+                            onAction(MovieAction.UnmarkAsFavorite)
+                        } else {
+                            onAction(MovieAction.MarkAsFavorite)
+                        }
+                    },
                     onRemoveFromContinueWatching =
                         if (movie.playbackPositionTicks > 0) {
                             { onAction(MovieAction.RemoveFromContinueWatching) }

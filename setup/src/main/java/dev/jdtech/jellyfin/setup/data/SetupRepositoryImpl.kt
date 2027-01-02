@@ -276,6 +276,15 @@ class SetupRepositoryImpl(
         database.deleteUser(userId)
     }
 
+    override suspend fun clearCurrentUser() {
+        val server = getCurrentServer() ?: return
+        database.clearServerCurrentUser(server.id)
+        jellyfinApi.apply {
+            api.update(accessToken = null)
+            userId = null
+        }
+    }
+
     override suspend fun setCurrentUser(userId: UUID) {
         val server = getCurrentServer() ?: return
         val user = database.getUser(userId) ?: return

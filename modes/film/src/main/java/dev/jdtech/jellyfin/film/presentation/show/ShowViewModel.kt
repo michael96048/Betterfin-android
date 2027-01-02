@@ -141,6 +141,16 @@ constructor(
                     loadShow(showId)
                 }
             }
+            is ShowAction.ToggleSeasonFavorite -> {
+                viewModelScope.launch {
+                    if (action.favorite) {
+                        repository.unmarkAsFavorite(action.seasonId)
+                    } else {
+                        repository.markAsFavorite(action.seasonId)
+                    }
+                    loadShow(showId)
+                }
+            }
             is ShowAction.ToggleWatchLater -> toggleWatchLater()
             else -> Unit
         }

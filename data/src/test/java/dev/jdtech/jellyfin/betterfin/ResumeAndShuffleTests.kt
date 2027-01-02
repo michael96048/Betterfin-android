@@ -1,12 +1,16 @@
 package dev.jdtech.jellyfin.betterfin
 
+import dev.jdtech.jellyfin.betterfin.favorite.FavoriteAction
 import dev.jdtech.jellyfin.betterfin.playback.PlaybackTarget
 import dev.jdtech.jellyfin.betterfin.playback.PlayerControlTouch
 import dev.jdtech.jellyfin.betterfin.playback.ResumeStart
 import dev.jdtech.jellyfin.betterfin.playback.StreamStart
+import dev.jdtech.jellyfin.betterfin.session.LaunchSession
 import dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleResume
 import dev.jdtech.jellyfin.betterfin.shuffle.ShowShuffleSession
 import dev.jdtech.jellyfin.betterfin.shuffle.ShuffleResumePoint
+import dev.jdtech.jellyfin.betterfin.status.LoadStatusState
+import dev.jdtech.jellyfin.betterfin.status.LoadStatusText
 import java.util.UUID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -256,5 +260,64 @@ class ResumeAndShuffleTests {
                 slopPx = 24,
             ),
         )
+    }
+
+    @Test
+    fun favoriteMenuOffersAddOrRemoveAndSkipsLibraryFolders() {
+        assertTrue(FavoriteAction.addLabel(favorite = false))
+        assertFalse(FavoriteAction.addLabel(favorite = true))
+        val library =
+            dev.jdtech.jellyfin.models.FindroidCollection(
+                id = UUID.randomUUID(),
+                name = "Movies",
+                type = dev.jdtech.jellyfin.models.CollectionType.Movies,
+                images = dev.jdtech.jellyfin.models.FindroidImages(),
+            )
+        assertFalse(FavoriteAction.supported(library))
+    }
+
+    @Test
+    fun loadingStatusExplainsSearchIndexAndSlowServer() {
+        val started = 1_000_000L
+        val state =
+            LoadStatusState(
+                indexRunning = true,
+                indexDone = 3_200,
+                indexTotal = 9_180,
+                indexStartedAtMs = started,
+                homeTasks = listOf("Refreshing Continue Watching"),
+                waitingSinceMs = started,
+            )
+        val lines = LoadStatusText.lines(state, started + 20_000L)
+        assertTrue(
+            lines[0].startsWith("Building your title list for fast search: 3,200 of 9,180 titles"),
+        )
+        assertTrue(lines[0].contains("s left"))
+        assertTrue(lines.contains("Refreshing Continue Watching"))
+        assertTrue(lines.contains("Waiting for server response (20 s)"))
+    }
+
+    @Test
+    fun librarySetupBannerIsAnnouncedOncePerBuild() {
+        val before =
+            dev.jdtech.jellyfin.betterfin.status.LoadStatus.state.value.libraryBannerGeneration
+        dev.jdtech.jellyfin.betterfin.status.LoadStatus.indexStarted(announceLibrarySetup = true)
+        val after =
+            dev.jdtech.jellyfin.betterfin.status.LoadStatus.state.value.libraryBannerGeneration
+        assertEquals(before + 1, after)
+        dev.jdtech.jellyfin.betterfin.status.LoadStatus.markLibraryBannerShown(after)
+        assertEquals(
+            after,
+            dev.jdtech.jellyfin.betterfin.status.LoadStatus.shownLibraryBannerGeneration,
+        )
+        dev.jdtech.jellyfin.betterfin.status.LoadStatus.indexFinished()
+    }
+
+    @Test
+    fun launchSkipsUserPickerOnlyWhenSavedSessionIsValid() {
+        assertFalse(LaunchSession.shouldShowUserPicker("user", "token"))
+        assertTrue(LaunchSession.shouldShowUserPicker(null, "token"))
+        assertTrue(LaunchSession.shouldShowUserPicker("user", null))
+        assertTrue(LaunchSession.shouldShowUserPicker("user", ""))
     }
 }

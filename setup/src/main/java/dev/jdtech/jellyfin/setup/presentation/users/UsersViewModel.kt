@@ -67,6 +67,9 @@ class UsersViewModel @Inject constructor(private val repository: SetupRepository
             is UsersAction.OnDeleteUser -> {
                 deleteUser(action.userId)
             }
+            is UsersAction.OnSignOut -> {
+                viewModelScope.launch { repository.clearCurrentUser() }
+            }
             else -> Unit
         }
     }

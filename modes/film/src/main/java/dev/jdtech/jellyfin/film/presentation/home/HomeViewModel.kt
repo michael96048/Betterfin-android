@@ -187,11 +187,24 @@ constructor(
         core: Boolean,
         load: suspend () -> Unit,
     ): SectionResult {
+        val label =
+            when (name) {
+                "resume" -> "Refreshing Continue Watching"
+                "suggestions" -> "Loading Home rows"
+                "views" -> "Loading Recently Added"
+                "recommended" -> "Loading Recommended for You"
+                "watchLater" -> "Loading Watch Later"
+                "pinned" -> "Loading pinned playlists"
+                else -> "Loading Home rows"
+            }
+        dev.jdtech.jellyfin.betterfin.status.LoadStatus.homeStarted(label)
         return try {
             load()
+            dev.jdtech.jellyfin.betterfin.status.LoadStatus.homeFinished(label)
             SectionResult(core = core, ok = true)
         } catch (e: Exception) {
             Timber.e(e, "Home section $name failed")
+            dev.jdtech.jellyfin.betterfin.status.LoadStatus.homeFinished(label, failed = true)
             SectionResult(core = core, ok = false)
         }
     }
@@ -430,7 +443,22 @@ constructor(
             is HomeAction.OnMarkUnplayed -> {
                 markUnplayed(action.item)
             }
+            is HomeAction.OnToggleFavorite -> {
+                toggleFavorite(action.item)
+            }
             else -> Unit
+        }
+    }
+
+    private fun toggleFavorite(item: FindroidItem) {
+        if (!dev.jdtech.jellyfin.betterfin.favorite.FavoriteAction.supported(item)) return
+        viewModelScope.launch {
+            if (item.favorite) {
+                repository.unmarkAsFavorite(item.id)
+            } else {
+                repository.markAsFavorite(item.id)
+            }
+            loadData()
         }
     }
 

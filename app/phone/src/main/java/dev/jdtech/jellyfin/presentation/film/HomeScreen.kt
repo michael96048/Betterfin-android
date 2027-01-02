@@ -135,6 +135,23 @@ private fun HomeScreenLayout(state: HomeState, onAction: (HomeAction) -> Unit) {
         )
     var showServerSelectionBottomSheet by remember { mutableStateOf(false) }
     var pendingRemove by remember { mutableStateOf<Pair<FindroidItem, Boolean>?>(null) }
+    val loadStatus by
+        dev.jdtech.jellyfin.betterfin.status.LoadStatus.state.collectAsStateWithLifecycle()
+    var bannerVisible by remember { mutableStateOf(false) }
+    var showLoadStatus by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(loadStatus.libraryBannerGeneration) {
+        if (
+            loadStatus.libraryBannerGeneration >
+                dev.jdtech.jellyfin.betterfin.status.LoadStatus.shownLibraryBannerGeneration
+        ) {
+            dev.jdtech.jellyfin.betterfin.status.LoadStatus.markLibraryBannerShown(
+                loadStatus.libraryBannerGeneration,
+            )
+            bannerVisible = true
+            kotlinx.coroutines.delay(4_000)
+            bannerVisible = false
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
         PullToRefreshBox(isRefreshing = false, onRefresh = { onAction(HomeAction.OnRetryClick) }) {
@@ -178,6 +195,7 @@ private fun HomeScreenLayout(state: HomeState, onAction: (HomeAction) -> Unit) {
                             onAction = onAction,
                             onMarkPlayed = { onAction(HomeAction.OnMarkPlayed(it)) },
                             onMarkUnplayed = { onAction(HomeAction.OnMarkUnplayed(it)) },
+                            onToggleFavorite = { onAction(HomeAction.OnToggleFavorite(it)) },
                             modifier = Modifier.animateItem(),
                         )
                     }
@@ -194,6 +212,7 @@ private fun HomeScreenLayout(state: HomeState, onAction: (HomeAction) -> Unit) {
                             preferSeriesPoster = true,
                             onMarkPlayed = { onAction(HomeAction.OnMarkPlayed(it)) },
                             onMarkUnplayed = { onAction(HomeAction.OnMarkUnplayed(it)) },
+                            onToggleFavorite = { onAction(HomeAction.OnToggleFavorite(it)) },
                             modifier = Modifier.animateItem(),
                         )
                     }
@@ -206,6 +225,7 @@ private fun HomeScreenLayout(state: HomeState, onAction: (HomeAction) -> Unit) {
                             onAction = onAction,
                             onMarkPlayed = { onAction(HomeAction.OnMarkPlayed(it)) },
                             onMarkUnplayed = { onAction(HomeAction.OnMarkUnplayed(it)) },
+                            onToggleFavorite = { onAction(HomeAction.OnToggleFavorite(it)) },
                             modifier = Modifier.animateItem(),
                         )
                     }
@@ -218,6 +238,7 @@ private fun HomeScreenLayout(state: HomeState, onAction: (HomeAction) -> Unit) {
                             onAction = onAction,
                             onMarkPlayed = { onAction(HomeAction.OnMarkPlayed(it)) },
                             onMarkUnplayed = { onAction(HomeAction.OnMarkUnplayed(it)) },
+                            onToggleFavorite = { onAction(HomeAction.OnToggleFavorite(it)) },
                             modifier = Modifier.animateItem(),
                         )
                     }
@@ -232,21 +253,60 @@ private fun HomeScreenLayout(state: HomeState, onAction: (HomeAction) -> Unit) {
                 }
             }
         }
+
+        androidx.compose.animation.AnimatedVisibility(
+            visible = bannerVisible,
+            modifier =
+                Modifier.align(androidx.compose.ui.Alignment.TopCenter)
+                    .padding(top = contentPaddingTop),
+        ) {
+            Surface(
+                modifier = Modifier.padding(horizontal = paddingStart).fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+            ) {
+                Text(
+                    text = "Setting up your library. This may take a minute the first time.",
+                    modifier = Modifier.padding(MaterialTheme.spacings.medium),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
     }
 
     HomeHeader(
         serverName = state.server?.name ?: "",
-        isLoading = state.isLoading,
+        isLoading = state.isLoading || loadStatus.busy,
         isError = state.error != null,
         onServerClick = { showServerSelectionBottomSheet = true },
         onErrorClick = { onAction(HomeAction.OnRetryClick) },
         onRetryClick = { onAction(HomeAction.OnRetryClick) },
+        onLoadingClick = { showLoadStatus = true },
         onSearchClick = { onAction(HomeAction.OnSearchClick) },
         onUserClick = { onAction(HomeAction.OnSettingsClick) },
         modifier = Modifier.padding(start = paddingStart, top = paddingTop, end = paddingEnd),
         userName = state.userName,
         userId = state.userId,
     )
+
+    if (showLoadStatus) {
+        AlertDialog(
+            onDismissRequest = { showLoadStatus = false },
+            title = { Text("Loading") },
+            text = {
+                Text(
+                    dev.jdtech.jellyfin.betterfin.status.LoadStatusText.lines(
+                            loadStatus,
+                            System.currentTimeMillis(),
+                        )
+                        .joinToString("\n"),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showLoadStatus = false }) { Text("Close") }
+            },
+        )
+    }
 
     pendingRemove?.let { (item, nextUp) ->
         AlertDialog(

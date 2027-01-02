@@ -26,6 +26,8 @@ class SearchIndexRepository(
     private val mutex = Mutex()
     private val snapshot = AtomicReference<SearchIndexSnapshot?>(null)
     private val syncGeneration = AtomicInteger(0)
+    private var indexTotal = 0
+    private var largeRefreshAnnounced = false
 
     fun currentEntries(): List<SearchIndexEntry> = snapshot.get()?.entries.orEmpty()
 
@@ -72,15 +74,27 @@ class SearchIndexRepository(
         val needsFull =
             forceFull || meta == null || meta.lastSyncEpochMs <= 0L || existingEntries.isEmpty()
         val startedAt = System.currentTimeMillis()
+        largeRefreshAnnounced = false
         if (needsFull) {
+            dev.jdtech.jellyfin.betterfin.status.LoadStatus.indexStarted(startedAt)
             store.clear(serverId, userId)
             snapshot.set(SearchIndexSnapshot(serverId, userId, 0L, emptyList()))
             val collected = mutableListOf<SearchIndexEntry>()
-            pageItems(minDateLastSaved = null, idsOnly = false) { page ->
-                ensureCurrent(generation)
-                collected += page
-                store.upsertBatch(serverId, userId, page)
-                snapshot.set(SearchIndexSnapshot(serverId, userId, 0L, collected.toList()))
+            try {
+                pageItems(minDateLastSaved = null, idsOnly = false, reportTotal = true) { page ->
+                    ensureCurrent(generation)
+                    collected += page
+                    store.upsertBatch(serverId, userId, page)
+                    snapshot.set(SearchIndexSnapshot(serverId, userId, 0L, collected.toList()))
+                    dev.jdtech.jellyfin.betterfin.status.LoadStatus.indexProgress(
+                        collected.size,
+                        indexTotal,
+                    )
+                }
+                dev.jdtech.jellyfin.betterfin.status.LoadStatus.indexFinished()
+            } catch (error: Exception) {
+                dev.jdtech.jellyfin.betterfin.status.LoadStatus.indexFinished(failed = true)
+                throw error
             }
             ensureCurrent(generation)
             val nextMeta = SearchIndexMeta(serverId, userId, startedAt, startedAt)
@@ -95,6 +109,10 @@ class SearchIndexRepository(
         pageItems(minDateLastSaved = since, idsOnly = false) { page ->
             ensureCurrent(generation)
             changed += page
+            if (changed.size >= LARGE_REFRESH_TITLES && !largeRefreshAnnounced) {
+                largeRefreshAnnounced = true
+                dev.jdtech.jellyfin.betterfin.status.LoadStatus.announceLibrarySetup()
+            }
         }
         var merged = SearchIndexMerge.applyChanges(existingEntries, changed, emptyList())
         var removalCheckedAt = meta.lastRemovalCheckEpochMs
@@ -169,12 +187,13 @@ class SearchIndexRepository(
     private suspend fun pageItems(
         minDateLastSaved: java.time.LocalDateTime?,
         idsOnly: Boolean,
+        reportTotal: Boolean = false,
         onPage: suspend (List<SearchIndexEntry>) -> Unit,
     ) {
         var start = 0
         while (true) {
             coroutineContext.ensureActive()
-            val page =
+            val response =
                 withContext(Dispatchers.IO) {
                     jellyfinApi.libraryApi
                         .getItems(
@@ -190,11 +209,14 @@ class SearchIndexRepository(
                             enableImageTypes =
                                 if (idsOnly) emptyList() else listOf(ImageType.PRIMARY),
                             imageTypeLimit = if (idsOnly) 0 else 1,
-                            enableTotalRecordCount = false,
+                            enableTotalRecordCount = reportTotal,
                         )
                         .content
-                        .items
                 }
+            if (reportTotal) {
+                indexTotal = response.totalRecordCount
+            }
+            val page = response.items
             val entries =
                 if (idsOnly) {
                     page.map { SearchIndexEntry(it.id.toString(), "", type = "Movie") }
@@ -238,5 +260,6 @@ class SearchIndexRepository(
         private const val PAGE_SIZE = 1500
         private const val OVERLAP_MS = 60_000L
         private const val REMOVAL_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000L
+        private const val LARGE_REFRESH_TITLES = 500
     }
 }

@@ -205,6 +205,7 @@ private fun LibraryScreenLayout(
                             onClick = { onAction(LibraryAction.OnItemClick(item)) },
                             onMarkPlayed = { onAction(LibraryAction.MarkPlayed(item)) },
                             onMarkUnplayed = { onAction(LibraryAction.MarkUnplayed(item)) },
+                            onToggleFavorite = { onAction(LibraryAction.ToggleFavorite(item)) },
                         )
                     }
                 }
@@ -225,6 +226,7 @@ private fun LibraryScreenLayout(
                                 onClick = { onAction(LibraryAction.OnItemClick(item)) },
                                 onMarkPlayed = { onAction(LibraryAction.MarkPlayed(item)) },
                                 onMarkUnplayed = { onAction(LibraryAction.MarkUnplayed(item)) },
+                                onToggleFavorite = { onAction(LibraryAction.ToggleFavorite(item)) },
                                 modifier = Modifier.animateItem(),
                             )
                         }

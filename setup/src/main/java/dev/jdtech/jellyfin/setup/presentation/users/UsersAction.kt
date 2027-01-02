@@ -14,4 +14,6 @@ sealed interface UsersAction {
     data object OnAddClick : UsersAction
 
     data object OnBackClick : UsersAction
+
+    data object OnSignOut : UsersAction
 }

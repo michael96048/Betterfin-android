@@ -25,6 +25,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -49,6 +51,7 @@ fun HomeHeader(
     modifier: Modifier = Modifier,
     userName: String = "",
     userId: UUID? = null,
+    onLoadingClick: () -> Unit = onRetryClick,
 ) {
     val isOfflineMode = LocalOfflineMode.current
 
@@ -105,15 +108,18 @@ fun HomeHeader(
 
             AnimatedVisibility(visible = isLoading || isError, enter = fadeIn(), exit = fadeOut()) {
                 Surface(
-                    onClick = onRetryClick,
-                    modifier = Modifier.fillMaxHeight().aspectRatio(1f),
-                    enabled = !isLoading,
+                    onClick = if (isLoading) onLoadingClick else onRetryClick,
+                    modifier =
+                        Modifier.fillMaxHeight().aspectRatio(1f).semantics {
+                            contentDescription = "Loading status"
+                        },
+                    enabled = true,
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
                     Box {
                         when {
-                            isError -> {
+                            isError && !isLoading -> {
                                 Icon(
                                     painter = painterResource(CoreR.drawable.ic_rotate_ccw),
                                     contentDescription = null,

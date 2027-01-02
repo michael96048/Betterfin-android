@@ -153,14 +153,20 @@ fun ItemButtonsBar(
                         true -> {
                             Icon(
                                 painter = painterResource(CoreR.drawable.ic_heart_filled),
-                                contentDescription = null,
+                                contentDescription =
+                                    androidx.compose.ui.res.stringResource(
+                                        CoreR.string.remove_from_favorites,
+                                    ),
                                 tint = Color.Red,
                             )
                         }
                         false -> {
                             Icon(
                                 painter = painterResource(CoreR.drawable.ic_heart),
-                                contentDescription = null,
+                                contentDescription =
+                                    androidx.compose.ui.res.stringResource(
+                                        CoreR.string.add_to_favorites,
+                                    ),
                             )
                         }
                     }

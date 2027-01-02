@@ -169,6 +169,12 @@ private fun UsersScreenLayout(
                 )
             }
         }
+        TextButton(
+            onClick = { onAction(UsersAction.OnSignOut) },
+            modifier = Modifier.align(Alignment.TopEnd).padding(end = 56.dp),
+        ) {
+            Text(text = "Sign out")
+        }
         IconButton(
             onClick = { onAction(UsersAction.OnChangeServerClick) },
             modifier = Modifier.align(Alignment.TopEnd).padding(end = 8.dp),

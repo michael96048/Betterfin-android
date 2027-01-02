@@ -23,4 +23,6 @@ sealed interface HomeAction {
     data class OnMarkPlayed(val item: FindroidItem) : HomeAction
 
     data class OnMarkUnplayed(val item: FindroidItem) : HomeAction
+
+    data class OnToggleFavorite(val item: FindroidItem) : HomeAction
 }

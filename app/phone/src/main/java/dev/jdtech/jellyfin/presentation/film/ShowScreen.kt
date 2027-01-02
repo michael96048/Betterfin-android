@@ -344,6 +344,11 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
                                 onMarkUnplayed = {
                                     onAction(ShowAction.MarkSeasonUnplayed(season.id))
                                 },
+                                onToggleFavorite = {
+                                    onAction(
+                                        ShowAction.ToggleSeasonFavorite(season.id, season.favorite),
+                                    )
+                                },
                             )
                         }
                     }
@@ -374,6 +379,13 @@ private fun ShowScreenLayout(state: ShowState, onAction: (ShowAction) -> Unit) {
                     item = show,
                     onMarkPlayed = { onAction(ShowAction.MarkAsPlayed) },
                     onMarkUnplayed = { onAction(ShowAction.UnmarkAsPlayed) },
+                    onToggleFavorite = {
+                        if (show.favorite) {
+                            onAction(ShowAction.UnmarkAsFavorite)
+                        } else {
+                            onAction(ShowAction.MarkAsFavorite)
+                        }
+                    },
                 )
             }
         }
