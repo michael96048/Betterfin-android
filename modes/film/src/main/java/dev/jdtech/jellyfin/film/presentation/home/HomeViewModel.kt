@@ -151,6 +151,7 @@ constructor(
                     }
                 }
                 _state.update { it.copy(isLoading = false) }
+                dev.jdtech.jellyfin.betterfin.status.LoadStatus.clearHomeTasks()
             }
     }
 

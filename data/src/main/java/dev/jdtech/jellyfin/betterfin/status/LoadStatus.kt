@@ -16,7 +16,7 @@ data class LoadStatusState(
     val libraryBannerGeneration: Int = 0,
 ) {
     val busy: Boolean
-        get() = indexRunning || homeTasks.isNotEmpty() || waitingSinceMs > 0L
+        get() = indexRunning || homeTasks.isNotEmpty()
 }
 
 object LoadStatus {
@@ -96,6 +96,15 @@ object LoadStatus {
 
     fun noteWaiting(nowMs: Long = System.currentTimeMillis()) {
         _state.update { if (it.waitingSinceMs == 0L) it.copy(waitingSinceMs = nowMs) else it }
+    }
+
+    fun clearHomeTasks() {
+        _state.update {
+            it.copy(
+                homeTasks = emptyList(),
+                waitingSinceMs = if (it.indexRunning) it.waitingSinceMs else 0L,
+            )
+        }
     }
 }
 

@@ -138,6 +138,12 @@ fun NavigationRoot(
         remember(saveableStateHolderDecorator, viewModelStoreDecorator) {
             listOf(saveableStateHolderDecorator, viewModelStoreDecorator)
         }
+    val setupSaveableStateHolderDecorator = rememberSaveableStateHolderNavEntryDecorator<NavKey>()
+    val setupViewModelStoreDecorator = rememberViewModelStoreNavEntryDecorator<NavKey>()
+    val setupEntryDecorators =
+        remember(setupSaveableStateHolderDecorator, setupViewModelStoreDecorator) {
+            listOf(setupSaveableStateHolderDecorator, setupViewModelStoreDecorator)
+        }
 
     val searchBarState = rememberSearchBarState()
 
@@ -186,7 +192,7 @@ fun NavigationRoot(
     } else {
         SetupNavigation(
             backStack = setupBackStack,
-            entryDecorators = entryDecorators,
+            entryDecorators = setupEntryDecorators,
             permissionViewModel = permissionViewModel,
             permissionApplicable = permissionState.currentRequest != null,
         )

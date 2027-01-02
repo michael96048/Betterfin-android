@@ -80,11 +80,12 @@ constructor(
                                 hasServers = serverCount > 0,
                                 hasCurrentServer = server != null,
                                 hasCurrentUser =
-                                    dev.jdtech.jellyfin.betterfin.session.LaunchSession
-                                        .savedSessionValid(
-                                            currentUser?.id?.toString(),
-                                            currentUser?.accessToken,
-                                        ),
+                                    !localStore.signedOut() &&
+                                        dev.jdtech.jellyfin.betterfin.session.LaunchSession
+                                            .savedSessionValid(
+                                                currentUser?.id?.toString(),
+                                                currentUser?.accessToken,
+                                            ),
                             )
                         }
                     }
@@ -110,6 +111,12 @@ constructor(
 
     private suspend fun restoreLastUser() {
         val serverId = appPreferences.getValue(appPreferences.currentServer) ?: return
+        if (localStore.signedOut()) {
+            if (database.getServerCurrentUser(serverId) != null) {
+                database.clearServerCurrentUser(serverId)
+            }
+            return
+        }
         val current = database.getServerCurrentUser(serverId)
         if (
             dev.jdtech.jellyfin.betterfin.session.LaunchSession.savedSessionValid(

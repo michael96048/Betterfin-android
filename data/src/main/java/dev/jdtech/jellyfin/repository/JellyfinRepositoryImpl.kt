@@ -237,15 +237,17 @@ class JellyfinRepositoryImpl(
 
     override suspend fun getResumeItems(): List<FindroidItem> =
         withContext(Dispatchers.IO) {
-            jellyfinApi.libraryApi
-                .getResumeItems(
-                    jellyfinApi.userId!!,
-                    limit = 12,
-                    includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE),
-                )
-                .content
-                .items
-                .mapNotNull { it.toFindroidItem(this@JellyfinRepositoryImpl, database) }
+            kotlinx.coroutines.withTimeout(15_000) {
+                jellyfinApi.libraryApi
+                    .getResumeItems(
+                        jellyfinApi.userId!!,
+                        limit = 12,
+                        includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE),
+                    )
+                    .content
+                    .items
+                    .mapNotNull { it.toFindroidItem(this@JellyfinRepositoryImpl, database) }
+            }
         }
 
     override suspend fun getLatestMedia(parentId: UUID): List<FindroidItem> =
@@ -271,16 +273,18 @@ class JellyfinRepositoryImpl(
 
     override suspend fun getNextUp(seriesId: UUID?): List<FindroidEpisode> =
         withContext(Dispatchers.IO) {
-            jellyfinApi.showApi
-                .getNextUp(
-                    jellyfinApi.userId!!,
-                    limit = 24,
-                    seriesId = seriesId,
-                    enableResumable = false,
-                )
-                .content
-                .items
-                .mapNotNull { it.toFindroidEpisode(this@JellyfinRepositoryImpl) }
+            kotlinx.coroutines.withTimeout(15_000) {
+                jellyfinApi.showApi
+                    .getNextUp(
+                        jellyfinApi.userId!!,
+                        limit = 24,
+                        seriesId = seriesId,
+                        enableResumable = false,
+                    )
+                    .content
+                    .items
+                    .mapNotNull { it.toFindroidEpisode(this@JellyfinRepositoryImpl) }
+            }
         }
 
     override suspend fun getEpisodes(

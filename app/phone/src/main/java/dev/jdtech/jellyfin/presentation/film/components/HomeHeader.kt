@@ -29,7 +29,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -38,7 +40,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.jdtech.jellyfin.core.R as CoreR
@@ -77,22 +78,20 @@ fun HomeHeader(
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
-            var rowSize by remember { mutableStateOf(IntSize.Zero) }
+            var rowTopPx by remember { mutableStateOf(0) }
+            var pillHeightPx by remember { mutableStateOf(0) }
             val density = LocalDensity.current
             Box(
                 modifier =
                     Modifier.fillMaxHeight()
                         .padding(horizontal = MaterialTheme.spacings.medium)
-                        .then(
-                            if (rowSize.width > 0) {
-                                Modifier.width(with(density) { rowSize.width.toDp() })
-                            } else {
-                                Modifier
-                            },
-                        ),
+                        .onSizeChanged { pillHeightPx = it.height },
             ) {
                 Row(
-                    modifier = Modifier.align(Alignment.Center).onSizeChanged { rowSize = it },
+                    modifier =
+                        Modifier.align(Alignment.Center).onGloballyPositioned { coordinates ->
+                            rowTopPx = coordinates.positionInParent().y.toInt()
+                        },
                     horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -109,20 +108,14 @@ fun HomeHeader(
                         modifier = Modifier.animateContentSize(),
                     )
                 }
-                val freeAbovePx =
-                    if (rowSize.height > 0) {
-                        ((with(density) { 56.dp.roundToPx() } - rowSize.height) / 2).coerceAtLeast(
-                            0,
-                        )
-                    } else {
-                        0
-                    }
-                if (serverCaption.isNotBlank() && freeAbovePx > 0) {
-                    val freeAbove = with(density) { freeAbovePx.toDp() }
+                val freeAbovePx = rowTopPx.coerceAtLeast(0)
+                if (serverCaption.isNotBlank() && freeAbovePx > 0 && pillHeightPx > 0) {
                     PillCaption(
                         text = serverCaption,
                         modifier =
-                            Modifier.align(Alignment.TopCenter).fillMaxWidth().height(freeAbove),
+                            Modifier.align(Alignment.TopCenter)
+                                .fillMaxWidth()
+                                .height(with(density) { freeAbovePx.toDp() }),
                     )
                 }
             }

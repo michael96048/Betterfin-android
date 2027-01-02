@@ -367,4 +367,15 @@ class ResumeAndShuffleTests {
             ),
         )
     }
+
+    @Test
+    fun loadingIndicatorClearsWhenHomeTasksFinishEvenIfAWaitWasNoted() {
+        val status =
+            LoadStatusState(
+                homeTasks = emptyList(),
+                waitingSinceMs = 1_000L,
+            )
+        assertFalse(status.busy)
+        assertFalse(LaunchSession.shouldRestoreLastUser(signedOut = true, savedUserCount = 1))
+    }
 }

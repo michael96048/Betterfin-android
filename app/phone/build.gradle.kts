@@ -46,6 +46,8 @@ android {
         }
     }
 
+    testOptions { unitTests.isIncludeAndroidResources = true }
+
     flavorDimensions += "variant"
     productFlavors {
         register("libre") {
@@ -151,4 +153,12 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     implementation(libs.androidx.savedstate.compose)
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.compose.ui:ui-test-junit4:1.13.1")
+    testImplementation("androidx.compose.ui:ui-test-manifest:1.13.1")
+    testImplementation(libs.androidx.navigation3.runtime)
+    testImplementation(libs.androidx.navigation3.ui)
+    testImplementation(libs.androidx.compose.material3)
 }
