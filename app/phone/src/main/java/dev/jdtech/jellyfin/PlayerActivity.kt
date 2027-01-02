@@ -361,24 +361,6 @@ class PlayerActivity : BasePlayerActivity() {
 
             timeBar.addListener(previewScrubListener!!)
         }
-        timeBar.addListener(
-            object : androidx.media3.ui.TimeBar.OnScrubListener {
-                override fun onScrubStart(timeBar: androidx.media3.ui.TimeBar, position: Long) =
-                    Unit
-
-                override fun onScrubMove(timeBar: androidx.media3.ui.TimeBar, position: Long) = Unit
-
-                override fun onScrubStop(
-                    timeBar: androidx.media3.ui.TimeBar,
-                    position: Long,
-                    canceled: Boolean,
-                ) {
-                    if (!canceled) {
-                        viewModel.seekToPosition(position)
-                    }
-                }
-            },
-        )
         enableSkipButtons()
 
         viewModel.initializePlayer(
@@ -424,19 +406,8 @@ class PlayerActivity : BasePlayerActivity() {
             button?.isEnabled = true
             button?.alpha = 1f
         }
-        rewind?.setOnClickListener {
-            val player = viewModel.player
-            viewModel.seekToPosition(
-                (player.currentPosition - player.seekBackIncrement).coerceAtLeast(0L),
-            )
-        }
-        fastForward?.setOnClickListener {
-            val player = viewModel.player
-            val duration = player.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
-            viewModel.seekToPosition(
-                (player.currentPosition + player.seekForwardIncrement).coerceAtMost(duration),
-            )
-        }
+        rewind?.setOnClickListener { viewModel.skipBy(-viewModel.player.seekBackIncrement) }
+        fastForward?.setOnClickListener { viewModel.skipBy(viewModel.player.seekForwardIncrement) }
     }
 
     private fun applyShuffleSession(intent: Intent) {

@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.betterfin
 
+import dev.jdtech.jellyfin.betterfin.playback.PlaybackTarget
 import dev.jdtech.jellyfin.betterfin.playback.PlayerControlTouch
 import dev.jdtech.jellyfin.betterfin.playback.ResumeStart
 import dev.jdtech.jellyfin.betterfin.playback.StreamStart
@@ -64,6 +65,54 @@ class ResumeAndShuffleTests {
         assertTrue(StreamStart.isHls(hls))
         val progressive = "https://media.example/videos/1/stream?Static=false&StartTimeTicks=5"
         assertFalse(StreamStart.playerUrl(progressive, "session-2").contains("StartTimeTicks"))
+    }
+
+    @Test
+    fun resumeThenTapDoesNotReturnToTheResumePoint() {
+        val target = PlaybackTarget()
+        val resumeGeneration = target.beginItem(200_000L)
+        assertTrue(target.shouldCorrectResume(resumeGeneration))
+        assertTrue(target.shouldHoldReport(0L))
+        target.markResumeCorrectionApplied()
+        val tapGeneration = target.userSeek(84_000L)
+        assertFalse(target.shouldCorrectResume(resumeGeneration))
+        assertFalse(target.shouldCorrectResume(tapGeneration))
+        assertEquals(84_000L, target.desiredMs)
+        target.notePosition(84_000L)
+        assertFalse(target.shouldHoldReport(84_000L))
+    }
+
+    @Test
+    fun tapThenQuickDragKeepsOnlyTheDragTarget() {
+        val target = PlaybackTarget()
+        target.beginItem(0L)
+        target.userSeek(332_000L)
+        target.userSeek(919_000L)
+        assertEquals(919_000L, target.desiredMs)
+        assertTrue(target.shouldHoldReport(659_000L))
+        assertFalse(target.shouldCorrectResume(target.generation))
+    }
+
+    @Test
+    fun skipWhilePausedUsesThePendingTarget() {
+        val target = PlaybackTarget()
+        target.beginItem(0L)
+        target.userSeek(659_000L)
+        assertEquals(674_000L, target.skipTargetMs(42_000L, 15_000L, 3_600_000L))
+        assertFalse(ResumeStart.playWhenReadyAfterSeek(wasPlaying = false))
+    }
+
+    @Test
+    fun readyAfterUserSeekDoesNotRestoreTheOldResumePoint() {
+        val target = PlaybackTarget()
+        val load = target.beginItem(600_000L)
+        target.markResumeCorrectionApplied()
+        target.userSeek(120_000L)
+        assertFalse(target.shouldCorrectResume(load))
+        assertFalse(target.shouldCorrectResume(target.generation))
+        assertEquals(120_000L, target.desiredMs)
+        assertTrue(target.shouldHoldReport(0L))
+        assertTrue(target.shouldHoldReport(600_000L))
     }
 
     @Test

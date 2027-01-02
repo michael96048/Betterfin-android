@@ -1,0 +1,3 @@
+Betterfin 0.9.22 for Android phones and tablets.
+
+Resume starts at the saved position and stays there. A later tap, drag, or skip replaces that target, so playback does not jump back to an earlier resume point. Skip back and skip forward move from the current position, including while paused. Progress is not saved until playback reaches the chosen position.
