@@ -225,7 +225,8 @@ private fun MainNavigation(
     val tabRoutes = navigationItems.map { it.route }
 
     val topLevelRoute = navigationState.topLevelRoute
-    val atTabRoot = navigationState.currentBackStack().last() == topLevelRoute
+    val currentRoute = navigationState.currentBackStack().last()
+    val atTabRoot = currentRoute == topLevelRoute
     val showBottomBar =
         atTabRoot &&
             topLevelRoute in tabRoutes &&
@@ -234,9 +235,18 @@ private fun MainNavigation(
     // The search bar belongs to the Media tab: collapse it when the active top level route
     // changes away from Media (e.g. via the home button on a detail screen) so that the bottom
     // bar is shown again.
-    LaunchedEffect(topLevelRoute) {
-        if (topLevelRoute != MediaRoute && searchBarState.targetValue == SearchBarValue.Expanded) {
+    LaunchedEffect(currentRoute) {
+        if (
+            currentRoute != MediaRoute &&
+                currentRoute !is ScopedSearchRoute &&
+                searchBarState.targetValue == SearchBarValue.Expanded
+        ) {
             scope.launch { searchBarState.animateToCollapsed() }
+        }
+        if (navigationState.currentBackStack().none { it is ScopedSearchRoute }) {
+            dev.jdtech.jellyfin.betterfin.search.SearchScope.set(
+                dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind.ALL,
+            )
         }
     }
 
@@ -483,10 +493,12 @@ private fun EntryProviderScope<NavKey>.mainEntries(
             searchBarState = searchBarState,
         )
     }
-    entry<SearchRoute> {
-        dev.jdtech.jellyfin.presentation.film.LibrarySearchScreen(
+    entry<ScopedSearchRoute> {
+        MediaScreen(
             onItemClick = resumedAction { item -> navigateToItem(navigator, item) },
-            onBackClick = dropUnlessResumed { navigator.goBack() },
+            onFavoritesClick = dropUnlessResumed { navigator.navigate(FavoritesRoute) },
+            searchBarState = searchBarState,
+            onSearchBack = dropUnlessResumed { navigator.goBack() },
         )
     }
     entry<DownloadsRoute> {
@@ -512,7 +524,7 @@ private fun EntryProviderScope<NavKey>.mainEntries(
                     val kind =
                         dev.jdtech.jellyfin.betterfin.search.SearchScope.forLibrary(key.libraryType)
                     dev.jdtech.jellyfin.betterfin.search.SearchScope.set(kind)
-                    navigator.navigate(SearchRoute(kind.name))
+                    navigator.push(ScopedSearchRoute(kind.name))
                 },
         )
     }

@@ -57,8 +57,8 @@ class LibrarySearchNavigationTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("library-search").performClick()
         composeRule.waitForIdle()
-        assertTrue(navigationState.currentBackStack().last() is SearchRoute)
-        composeRule.onNodeWithTag("scoped-search").assertExists()
+        assertTrue(navigationState.currentBackStack().last() is ScopedSearchRoute)
+        composeRule.onNodeWithTag("media-search-screen").assertExists()
         composeRule.onNodeWithTag("library-search").assertDoesNotExist()
         assertEquals(expectedTitle, SearchScope.title())
 
@@ -106,13 +106,13 @@ private fun LibrarySearchHost(libraryType: CollectionType): NavigationState {
                 onSearchClick = {
                     val kind = SearchScope.forLibrary(route.libraryType)
                     SearchScope.set(kind)
-                    navigator.navigate(SearchRoute(kind.name))
+                    navigator.push(ScopedSearchRoute(kind.name))
                 },
                 onAction = {},
             )
         }
-        entry<SearchRoute> {
-            Text(SearchScope.title(), modifier = Modifier.testTag("scoped-search"))
+        entry<ScopedSearchRoute> {
+            Text(SearchScope.title(), modifier = Modifier.testTag("media-search-screen"))
         }
     }
     NavDisplay(

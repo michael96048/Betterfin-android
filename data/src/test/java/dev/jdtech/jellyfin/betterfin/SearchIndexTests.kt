@@ -130,6 +130,51 @@ class SearchIndexTests {
     }
 
     @Test
+    fun seriesScopedSearchKeepsMockedSeriesResults() {
+        val series =
+            movie(UUID.fromString("33333333-3333-3333-3333-333333333333"), "The Last of Us")
+        val show =
+            dev.jdtech.jellyfin.models.FindroidShow(
+                id = UUID.fromString("44444444-4444-4444-4444-444444444444"),
+                name = "The Expanse",
+                originalTitle = null,
+                overview = "",
+                sources = emptyList(),
+                seasons = emptyList(),
+                played = false,
+                favorite = false,
+                canPlay = true,
+                canDownload = false,
+                unplayedItemCount = null,
+                genres = emptyList(),
+                people = emptyList(),
+                runtimeTicks = 0L,
+                communityRating = null,
+                officialRating = null,
+                status = "",
+                productionYear = null,
+                endDate = null,
+                trailer = null,
+                images = dev.jdtech.jellyfin.models.FindroidImages(),
+            )
+        val mocked = listOf(series, show)
+        val results = mocked.filter {
+            dev.jdtech.jellyfin.betterfin.search.SearchScope.matches(
+                it,
+                dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind.SERIES,
+            )
+        }
+        assertTrue(results.isNotEmpty())
+        assertEquals(listOf("The Expanse"), results.map { it.name })
+        assertEquals(
+            listOf(org.jellyfin.sdk.model.api.BaseItemKind.SERIES),
+            dev.jdtech.jellyfin.betterfin.search.SearchScope.includeItemTypes(
+                dev.jdtech.jellyfin.betterfin.search.SearchScope.Kind.SERIES,
+            ),
+        )
+    }
+
+    @Test
     fun localAndServerResultsMergeWithoutDuplicateIds() {
         val localId = UUID.fromString("11111111-1111-1111-1111-111111111111")
         val serverId = UUID.fromString("22222222-2222-2222-2222-222222222222")

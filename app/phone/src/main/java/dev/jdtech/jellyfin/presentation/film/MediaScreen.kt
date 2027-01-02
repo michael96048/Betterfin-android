@@ -50,6 +50,7 @@ fun MediaScreen(
     onItemClick: (FindroidItem) -> Unit,
     onFavoritesClick: () -> Unit,
     searchBarState: SearchBarState,
+    onSearchBack: (() -> Unit)? = null,
     viewModel: MediaViewModel = hiltViewModel(),
     searchViewModel: SearchViewModel = hiltViewModel(),
 ) {
@@ -58,7 +59,12 @@ fun MediaScreen(
     val searchKind by
         dev.jdtech.jellyfin.betterfin.search.SearchScope.kind.collectAsStateWithLifecycle()
 
-    LaunchedEffect(true) { viewModel.loadData() }
+    LaunchedEffect(true) {
+        viewModel.loadData()
+        if (onSearchBack != null) {
+            searchBarState.animateToExpanded()
+        }
+    }
     LaunchedEffect(searchKind) { searchViewModel.onScopeChanged() }
 
     MediaScreenLayout(
@@ -66,6 +72,7 @@ fun MediaScreen(
         searchState = searchState,
         searchPlaceholder = dev.jdtech.jellyfin.betterfin.search.SearchScope.title(searchKind),
         searchBarState = searchBarState,
+        onSearchBack = onSearchBack,
         onAction = { action ->
             when (action) {
                 is MediaAction.OnItemClick -> onItemClick(action.item)
@@ -90,6 +97,7 @@ private fun MediaScreenLayout(
     searchState: SearchState,
     searchPlaceholder: String,
     searchBarState: SearchBarState,
+    onSearchBack: (() -> Unit)? = null,
     onAction: (MediaAction) -> Unit,
     onSearchAction: (SearchAction) -> Unit,
 ) {
@@ -132,6 +140,7 @@ private fun MediaScreenLayout(
             paddingStart = paddingStart,
             paddingEnd = paddingEnd,
             placeholder = searchPlaceholder,
+            onExpandedBack = onSearchBack,
         )
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = minColumnSize),

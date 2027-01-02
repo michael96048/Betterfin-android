@@ -18,6 +18,11 @@ class Navigator(private val state: NavigationState) {
         }
     }
 
+    /** Pushes [route] onto the stack that is currently showing, including a top-level route. */
+    fun push(route: NavKey) {
+        state.backStacks[state.topLevelRoute]?.add(route)
+    }
+
     /**
      * Navigates back. If the active back stack is at its base (a top level route), switches to the
      * start route's stack instead.
